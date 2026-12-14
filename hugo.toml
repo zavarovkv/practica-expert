@@ -1,0 +1,8 @@
+baseURL = 'https://practica.expert/'
+title = 'practica.expert'
+defaultContentLanguage = 'ru'
+disableKinds = ['taxonomy', 'term', 'RSS', 'sitemap']
+
+[languages.ru]
+  languageCode = 'ru-RU'
+  languageName = 'Русский'

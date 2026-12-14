@@ -1,0 +1,43 @@
+:root {
+  color-scheme: light dark;
+  --paper: #f7f7f1;
+  --ink: #14332e;
+  --muted: #4a605d;
+  --accent: #ea5626;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #10231e;
+    --ink: #f7f7f1;
+    --muted: #c2cec9;
+    --accent: #ff8059;
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: system-ui, sans-serif;
+  text-align: center;
+}
+
+h1 {
+  font-size: clamp(1.75rem, 11vw, 6rem);
+  letter-spacing: -.065em;
+  line-height: 1.15;
+  margin: 1.25rem 0 0;
+}
+
+span { color: var(--accent); }
+p {
+  color: var(--muted);
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  margin: 1rem 0;
+}
+a { color: inherit; text-underline-offset: .25em; }

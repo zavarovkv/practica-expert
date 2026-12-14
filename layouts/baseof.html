@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="{{ site.Language.Lang }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{ if or .Params.noindex (eq .Kind "404") }}<meta name="robots" content="noindex">{{ end }}
+    <title>{{ site.Title }} — {{ if eq .Kind "404" }}Страница не найдена{{ else }}{{ .Title }}{{ end }}</title>
+    {{ if ne .Kind "404" }}<link rel="canonical" href="{{ .Permalink }}">{{ end }}
+    <link rel="icon" href="{{ "mark.svg" | relURL }}" type="image/svg+xml">
+    {{ with resources.Get "site.css" | minify | fingerprint }}
+      <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">
+    {{ end }}
+  </head>
+  <body>
+    <main>
+      <img src="{{ "mark.svg" | relURL }}" width="84" height="84" alt="">
+      {{ block "main" . }}{{ end }}
+    </main>
+  </body>
+</html>

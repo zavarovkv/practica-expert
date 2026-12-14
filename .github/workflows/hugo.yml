@@ -1,0 +1,58 @@
+name: Publish Hugo
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: hugo-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and verify the site
+        env:
+          HUGO_VERSION: '0.154.5'
+          HUGO_SHA256: 99b2f2f3db3e65bbbdb5840bc5158e271975b17d152904bb750ebae3c2a2aecc
+        run: |
+          archive="$RUNNER_TEMP/hugo.tar.gz"
+          curl -fsSL --retry 3 "https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/hugo_${HUGO_VERSION}_linux-amd64.tar.gz" -o "$archive"
+          echo "$HUGO_SHA256  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" hugo
+          "$RUNNER_TEMP/hugo" --minify --panicOnWarning
+          test -s public/index.html
+          test -f public/.nojekyll
+          cmp static/CNAME public/CNAME
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: gh-pages
+          path: published
+
+      - name: Update the publishing branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rsync -a --delete --exclude=.git public/ published/
+          cd published
+          git add -A
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Publish Hugo site from $GITHUB_SHA"
+            git push origin HEAD:gh-pages
+          fi
+          # Pushes by GITHUB_TOKEN do not trigger the Pages build automatically.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          gh api "repos/$GITHUB_REPOSITORY/pages" --jq '{cname, html_url, source, https_enforced}'
