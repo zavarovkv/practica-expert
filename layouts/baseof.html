@@ -13,15 +13,12 @@
     {{ end }}
     {{ $beauty := resources.Get "vendor/beauty/beauty.min.css" }}
     {{ $fonts := resources.Get "fonts.css" | resources.ExecuteAsTemplate "faces.css" $faces | minify }}
-    {{ $site := resources.Get "site.css" | minify }}
-    {{ with slice $beauty $fonts $site | resources.Concat "practica.min.css" | fingerprint }}
+    {{ with slice $beauty $fonts | resources.Concat "practica.min.css" | fingerprint }}
       <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">
     {{ end }}
   </head>
-  {{ $splash := or .IsHome (eq .Kind "404") }}
-  <body{{ if $splash }} class="splash"{{ end }}>
+  <body>
     <main>
-      {{ if $splash }}<img src="{{ "mark.svg" | relURL }}" width="84" height="84" alt="">{{ end }}
       {{ block "main" . }}{{ end }}
     </main>
   </body>

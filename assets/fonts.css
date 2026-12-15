@@ -7,3 +7,19 @@
   src: url({{ .url | jsonify }}) format({{ .format | jsonify }});
 }
 {{ end }}
+
+/* Map the available faces to Beauty's typography roles. */
+:root {
+  --beauty-font: "ALS Story", system-ui, sans-serif;
+  --beauty-font-mono: OpenMono, ui-monospace, monospace;
+  --beauty-heading-weight: 700;
+  --title-font: "ALS Sourdine", system-ui, sans-serif;
+  --beauty-h1-font: 500 var(--beauty-h1-size)/1.2 var(--title-font);
+  --beauty-h2-font: 500 var(--beauty-h2-size)/1.2 var(--title-font);
+  --beauty-dropcap-font: var(--title-font);
+  --beauty-dropcap-weight: 500;
+  --beauty-quote-family: "ALS Mirta", Georgia, serif;
+  --beauty-quotation-font: var(--beauty-quote-weight) var(--beauty-quotation-size)/1.45 var(--beauty-quote-family);
+}
+
+body { font-synthesis: none; }

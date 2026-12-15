@@ -21,9 +21,15 @@ const { chromium } = require("playwright-core");
         await page.goto(origin + path);
         await page.evaluate(() => document.fonts.ready);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        assert.ok(await page.locator("body").evaluate(body => {
+          const style = getComputedStyle(body);
+          return style.getPropertyValue("--beauty-width") && style.maxInlineSize !== "none" &&
+            style.textAlign !== "center";
+        }), "Use Beauty's default reading column");
         assert.ok(await page.locator("h1").evaluate(h => {
           const s = getComputedStyle(h);
-          return s.fontFamily.includes("ALS Sourdine") && h.offsetHeight < 1.5 * parseFloat(s.lineHeight);
+          return s.fontFamily.includes("ALS Sourdine") && s.fontWeight === "500" &&
+            h.offsetHeight < 1.5 * parseFloat(s.lineHeight);
         }), "Heading must fit one line in Sourdine");
         assert.ok(await page.locator("hgroup p").evaluate(p => getComputedStyle(p).fontFamily.includes("ALS Story")));
       }
