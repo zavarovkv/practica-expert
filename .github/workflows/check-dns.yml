@@ -1,4 +1,4 @@
-name: Check Pages DNS
+name: Check site DNS and HTTPS
 on:
   workflow_dispatch:
     inputs:
@@ -18,7 +18,42 @@ permissions:
   pages: read
 
 jobs:
+  verify-storage:
+    if: vars.PRACTICA_YC_ACTIVE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Verify the website, DNS and HTTPS
+        shell: bash
+        run: |
+          set -euo pipefail
+          host=practica.expert
+          for ns in ns1.yandexcloud.net ns2.yandexcloud.net; do
+            ips=$(dig +time=5 +tries=2 +short "@$ns" "$host." A)
+            echo "$ns A: $ips"
+            [[ -n "$ips" ]] && ! grep -Eq '^185\.199\.(108|109|110|111)\.153$' <<<"$ips" || exit 1
+            alias=$(dig +time=5 +tries=2 +short "@$ns" "www.$host." CNAME)
+            echo "$ns www: $alias"
+            [[ "$alias" == "www.$host.website.yandexcloud.net." ]]
+          done
+          for url in "https://$host/" "http://$host/" "https://www.$host/" "http://www.$host/"; do
+            result=$(curl -fsSL --retry 2 --max-time 20 --max-redirs 3 --proto-redir '=https' \
+              -o "$RUNNER_TEMP/home.html" -w '%{response_code} %{url_effective}' "$url")
+            echo "$url → $result"
+            [[ "$result" == "200 https://$host/" ]]
+            grep -q 'practica.min.' "$RUNNER_TEMP/home.html"
+          done
+          for path in $(grep -Eo '/(practica|landing|home)\.min\.[0-9a-f]{64}\.(css|js)' "$RUNNER_TEMP/home.html"); do
+            curl -fsS --max-time 20 "https://$host$path" -o "$RUNNER_TEMP/asset"
+            digest=$(sha256sum "$RUNNER_TEMP/asset" | cut -d' ' -f1)
+            [[ "$path" == *".$digest."* ]]
+          done
+          curl -fsS "https://storage.yandexcloud.net/$host/index.html" -o "$RUNNER_TEMP/origin"
+          cmp "$RUNNER_TEMP/origin" "$RUNNER_TEMP/home.html"
+
   verify:
+    if: vars.PRACTICA_YC_ACTIVE != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -160,6 +195,27 @@ jobs:
             else
               echo "::warning::HTTP HEAD failed for $host"
             fi
+          done
+
+      - name: Check Yandex staging without changing DNS
+        if: steps.dns.outputs.delegated == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for host in practica.expert www.practica.expert; do
+            for server in ns1.yandexcloud.net ns2.yandexcloud.net; do
+              proof=$(dig +time=4 +tries=2 +short "@$server" "_acme-challenge.$host." CNAME) || proof=""
+              if [[ -n "$proof" ]]; then
+                echo "Certificate challenge $host: $server CNAME present"
+              fi
+            done
+            for scheme in http https; do
+              port=443
+              if [[ "$scheme" == http ]]; then port=80; fi
+              curl -sS --max-time 10 --connect-to "$host:$port:$host.website.yandexcloud.net:$port" \
+                -o /dev/null -w "Storage $scheme $host: %{response_code} %{redirect_url}\\n" "$scheme://$host/" ||
+                echo "::notice::Storage $scheme $host not ready"
+            done
           done
 
       - name: Check Pages and public HTTPS

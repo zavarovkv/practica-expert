@@ -16,7 +16,11 @@ hugo server
 
 ## Публикация
 
-В [Settings → Pages](https://github.com/zavarovkv/practica-expert/settings/pages) выбраны GitHub Actions и домен `practica.expert`. Workflow [Publish Hugo](https://github.com/zavarovkv/practica-expert/actions/workflows/hugo.yml) проверяет в Chrome вёрстку, шрифты и работу формы на ширинах от 320 до 1440 пикселей, в том числе по обе стороны точек переключения меню и колонок. Публикация запускается только из `main`. Готовый каталог `public/` передается в Pages как артефакт. Старая ветка `gh-pages` больше не обновляется.
+Сборка [Publish Hugo](https://github.com/zavarovkv/practica-expert/actions/workflows/hugo.yml) проверяет шрифты, вёрстку и форму в Chrome на ширинах от 320 до 1440 пикселей. Публикация запускается из `main`. Для новой публикации без изменения кода выберите **Run workflow** и ветку `main`.
+
+В Yandex Object Storage отправляется тот же артефакт, который прошёл тесты. Скрипт `scripts/publish_site.py` загружает стили, шрифты и скрипты перед HTML, проверяет содержимое каждого объекта и публикует `index.html` последним. Файлы с хешем в имени кешируются на год. Старые версии сохраняются для открытых страниц. Для отката восстановите предыдущую версию исходников в `main` и дождитесь сборки.
+
+Для доступа GitHub Actions обменивает токен OIDC на временный IAM-токен. Федерация ограничена веткой `main` этого репозитория, роль `storage.uploader` назначается только на бакет `practica.expert`. В переменной репозитория `PRACTICA_DEPLOY_SA` хранится идентификатор сервисного аккаунта. Без неё выполняется только предварительная проверка. Переменная `PRACTICA_YC_ACTIVE=true` отключает дальнейшие публикации на GitHub Pages и переключает проверку DNS на Яндекс. До этого момента Pages остаётся резервной площадкой.
 
 На время разработки у главной страницы включён `noindex`. Перед открытием сайта для поисковых систем удалите этот параметр в `content/_index.md` и включите генерацию карты сайта в `hugo.toml`.
 
@@ -28,21 +32,15 @@ Hugo объединяет [Beauty.css](https://github.com/zavarovkv/beauty-css/t
 
 Обычные Markdown-страницы используют `layouts/page.html`, разделы с дочерними страницами — `layouts/section.html`. Для них сохранена стандартная вёрстка Beauty.css.
 
-## Подключение домена через Яндекс Облако
+## Домен и HTTPS
 
-[Check Pages DNS](https://github.com/zavarovkv/practica-expert/actions/workflows/check-dns.yml) при изменении скриптов проверяет зону до переключения. Для проверки действующего сайта запустите **Run workflow** с включенным `require_live`. Успешный результат требует делегирования Яндексу, действительного HTTPS для обоих имен и перехода с www на основной адрес. Анализ DNS не меняет записи и не запускает публикацию.
+REG.RU остаётся регистратором. Публичная зона обслуживается `ns1.yandexcloud.net` и `ns2.yandexcloud.net`. Целевая конфигурация хостинга в Яндексе описана в таблице.
 
-1. Выберите нужный каталог в [Yandex Cloud Shell](https://yandex.cloud/ru/docs/console/quickstart/cloud-shell). Из корня репозитория запустите `python3 scripts/yandex_dns.py`. Скрипт проверит зону, покажет план и запросит подтверждение перед добавлением записей. Новая публичная зона и запросы [тарифицируются](https://yandex.cloud/ru/docs/dns/pricing).
-2. Сравните записи с текущей зоной REG.RU. Сохраните MX, TXT, CAA, записи поддоменов и другие используемые записи. Если включён DNSSEC, сначала согласуйте смену ключей и DS с провайдерами. Скрипт настраивает только адреса сайта.
-3. Проверьте ответы обоих серверов Яндекса до [смены DNS-серверов в REG.RU](https://help.reg.ru/support/dns-servery-i-nastroyka-zony/rabota-s-dns-serverami/kak-propisat-dns-dlya-domena-v-lichnom-kabinete-reg-ru).
+| Домен | Запись Cloud DNS | Назначение бакета |
+| --- | --- | --- |
+| `practica.expert` | `ANAME practica.expert.website.yandexcloud.net.` | Главная `index.html` и ошибка `404.html` |
+| `www.practica.expert` | `CNAME www.practica.expert.website.yandexcloud.net.` | Переадресация на `https://practica.expert/` |
 
-```sh
-for ns in ns1.yandexcloud.net ns2.yandexcloud.net; do
-  dig +short "@$ns" practica.expert A
-  dig +short "@$ns" www.practica.expert CNAME
-done
-```
+В обоих бакетах используется управляемый сертификат Yandex Certificate Manager для двух имён. Сохраните обе записи `_acme-challenge` в Cloud DNS для продления сертификата. Старый скрипт `scripts/yandex_dns.py` относится только к GitHub Pages и не применяется к этой конфигурации.
 
-Каждый сервер должен вернуть [адреса GitHub Pages](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site) `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153` и `zavarovkv.github.io.` для www.
-
-После проверки укажите в REG.RU свой список DNS-серверов — `ns1.yandexcloud.net` и `ns2.yandexcloud.net`. Когда GitHub выпустит сертификат, включите **Enforce HTTPS** в настройках Pages и проверьте перенаправление с `www.practica.expert` на `https://practica.expert/`.
+Проверку [Check site DNS and HTTPS](https://github.com/zavarovkv/practica-expert/actions/workflows/check-dns.yml) можно запустить вручную. После перехода она проверяет оба DNS-сервера, оба адреса по HTTP и HTTPS, контрольные суммы файлов и совпадение главной страницы с объектом в бакете.
