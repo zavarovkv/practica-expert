@@ -17,7 +17,19 @@ mobileMenu.addEventListener("toggle", () => {
 });
 
 document.addEventListener("click", event => {
-  if (!header.contains(event.target) || event.target.closest("a")) closeMenu();
+  const link = event.target.closest('a[href^="#"]');
+  if (!header.contains(event.target) || link) closeMenu();
+
+  // Keep native links for deep links, modified clicks and script-free navigation.
+  if (!link || event.defaultPrevented || event.button !== 0 ||
+      event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const target = document.getElementById(link.hash.slice(1));
+  if (!target) return;
+  event.preventDefault();
+  if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
+  if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "start" });
 });
 
 header.addEventListener("focusout", event => {

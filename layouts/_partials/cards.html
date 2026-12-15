@@ -3,7 +3,11 @@
     {{ errorf "Invalid topic id for %q" .title }}
   {{ end }}
   <li{{ if $.selectable }} id="{{ .id }}"{{ end }}>
-    <span class="number" aria-hidden="true">{{ printf "%02d" (add $i 1) }}</span>
+    {{ if $.selectable }}
+      {{ partial "topic-icon.html" .id }}
+    {{ else }}
+      <span class="number" aria-hidden="true">{{ printf "%02d" (add $i 1) }}</span>
+    {{ end }}
     <h3>{{ .title }}</h3>
     <p>{{ .text }}</p>
     {{ if $.selectable }}
