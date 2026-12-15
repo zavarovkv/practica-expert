@@ -60,6 +60,7 @@ async function checkRefresh(browser, origin, width) {
     const noJS = await browser.newPage({ viewport, javaScriptEnabled: false });
     await noJS.goto(origin);
     assert.ok(await noJS.locator("#sections").isVisible(), "Links accessible without JS");
+    assert.ok(await noJS.locator('#sections a[href="#contact"]').isVisible());
     assert.ok(await noJS.locator("#brief-fallback").isVisible());
     await noJS.close();
 
@@ -69,16 +70,50 @@ async function checkRefresh(browser, origin, width) {
     await blocked.goto(origin);
     await blocked.locator(".menu-toggle").click();
     assert.ok(await blocked.locator("#sections").isVisible());
+    await blocked.locator('#sections a[href="#program"]').click();
+    assert.ok(await blocked.locator("#program").evaluate(el => el.getBoundingClientRect().top < 100));
     assert.ok(await blocked.locator("#brief-fallback").isVisible());
     await blocked.close();
   }
+}
+
+async function checkShortMenu(browser, origin) {
+  const page = await browser.newPage({ viewport: { width: 640, height: 320 }, reducedMotion: "reduce" });
+  await page.goto(origin);
+  const nav = page.locator("#sections");
+  const toggle = page.locator(".menu-toggle");
+  await toggle.press("Enter");
+  await nav.waitFor({ state: "visible" });
+  assert.ok(await nav.evaluate(el => el.scrollHeight > el.clientHeight));
+  assert.equal(await toggle.locator("svg").evaluate(el => getComputedStyle(el).transitionDuration), "0s");
+  await nav.getByRole("link", { name: "Оставить заявку" }).click();
+  await nav.waitFor({ state: "hidden" });
+  assert.ok(await page.locator("#contact").evaluate(el => el === document.activeElement));
+  await toggle.click();
+  await page.waitForFunction(() => document.querySelector("main").inert);
+  assert.equal(await nav.evaluate(el => el.scrollTop), 0);
+  await page.setViewportSize({ width: 1280, height: 780 });
+  await page.waitForFunction(() => !document.querySelector("main").inert);
+  assert.ok(await nav.evaluate(el => !el.inert && getComputedStyle(el).position === "static"));
+  await page.setViewportSize({ width: 390, height: 780 });
+  await nav.waitFor({ state: "hidden" });
+  await page.close();
 }
 
 async function checkNavigation(page, width) {
   const mobile = width <= 992;
   const toggle = page.locator(".menu-toggle");
   const nav = page.locator("#sections");
-  const groups = nav.locator("summary");
+  assert.deepEqual(await page.locator(".brand").allTextContents(), ["Practica"]);
+  assert.equal(await page.locator(".brand img, .brand svg").count(), 0);
+  assert.equal(await page.locator("footer .brand, footer img, footer svg").count(), 0);
+  const targets = ["#topics", "#formats", "#program", "#about"];
+  if (mobile) targets.push("#contact");
+  assert.equal(await page.locator('.head-action[href="#contact"]').isVisible(), !mobile);
+  assert.equal(await page.locator('.hero .beauty-button[href="#contact"]').isVisible(), true);
+  assert.deepEqual(await nav.locator(":scope > *").evaluateAll(items =>
+    items.filter(el => getComputedStyle(el).display !== "none").map(el => el.hash)), targets);
+  assert.equal(await nav.locator("details, summary").count(), 0);
   assert.equal(await toggle.isVisible(), mobile);
   assert.equal(await nav.isVisible(), !mobile);
   const metrics = await page.evaluate(() => {
@@ -86,6 +121,9 @@ async function checkNavigation(page, width) {
     const font = s => parseFloat(getComputedStyle(document.querySelector(s)).fontSize);
     return {
       header: Math.round(box("header").height),
+      footer: Math.round(box("footer").height),
+      leftGap: box("footer .bar span").left - box(".site-head .brand").left,
+      rightGap: box("footer a").right - box(".site-head .bar").right,
       h1: font("h1"), h2: font("#topics-title"),
       button: Math.round(box(".hero .beauty-button").bottom),
       task: Math.round(box("#task").top - box("#contact").top),
@@ -94,56 +132,129 @@ async function checkNavigation(page, width) {
     };
   });
   console.log("Layout", width, JSON.stringify(metrics));
-  assert.equal(metrics.header, width >= 1280 ? 80 : 50, "Header height at " + width);
-  const widths = await page.evaluate(() => [".site-head .bar", ".hero .wrap", "#topics", "#steps"]
-    .map(s => document.querySelector(s).getBoundingClientRect().width));
+  assert.equal(metrics.header, width >= 1280 ? 80 : 56, "Header height at " + width);
+  assert.equal(metrics.footer, metrics.header, "Footer height at " + width);
+  assert.equal(metrics.leftGap, 0, "Footer slogan alignment at " + width);
+  assert.equal(metrics.rightGap, 0, "Back-to-top alignment at " + width);
   const content = Math.min(1128, width - 32);
-  assert.deepEqual(widths, [width <= 1200 ? width - 30 : 1110, Math.min(1120, width - 30), content, content]);
+  const edges = await page.locator(".wrap").evaluateAll(items => items.map(el => {
+    const { left, width } = el.getBoundingClientRect();
+    return [left, width];
+  }));
+  for (const edge of edges) assert.deepEqual(edge, [(width - content) / 2, content]);
   assert.ok(await page.locator(".workshop").evaluate(img => img.complete && img.naturalWidth > 0));
   assert.equal(await page.locator(".shortcuts").count(), 0);
+  assert.equal(await page.locator("main .label").count(), 0);
+  assert.equal(await page.locator("a svg, button svg").count(), 0);
+  assert.equal(await page.locator("a, button").filter({ hasText: /[←-⇿]/ }).count(), 0);
+  assert.equal(await page.locator("h1, h2, h3, .highlight").filter({ hasText: /\.[»]?$/ }).count(), 0);
   if (width >= 1280) assert.ok(metrics.button <= 768, "Primary button below the fold");
   assert.ok(metrics.task + metrics.header < 700, "Required field below the fold");
   await page.keyboard.press("Tab");
   assert.ok(await page.locator(".skip").evaluate(link => link === document.activeElement));
   await page.keyboard.press("Enter");
   assert.ok(await page.locator("main").evaluate(main => main === document.activeElement));
-  if (mobile) await toggle.click();
-  await groups.first().press("Enter");
-  const catalog = nav.locator(".catalog");
-  assert.ok(await catalog.isVisible());
-  const rect = await catalog.boundingBox();
-  assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1);
-  await page.keyboard.press("Escape");
-  assert.ok(await catalog.isHidden());
-  assert.ok(await groups.first().evaluate(s => s === document.activeElement));
   if (mobile) {
-    await page.keyboard.press("Escape");
-    assert.ok(await nav.isHidden());
-    assert.ok(await toggle.evaluate(b => b === document.activeElement));
+    const icon = toggle.locator("svg");
+    const size = el => [el.clientWidth, el.clientHeight];
+    assert.deepEqual(await toggle.evaluate(size), [44, 44]);
+    assert.deepEqual(await icon.evaluate(size), [24, 24]);
+    assert.equal(await icon.locator("path").count(), 4);
+    assert.equal(await icon.evaluate(el => getComputedStyle(el).strokeWidth), "2.75px");
+    const y = await page.evaluate(() => {
+      scrollTo({ top: 420, behavior: "instant" });
+      return scrollY;
+    });
     await toggle.click();
+    await page.waitForFunction(() => document.querySelector("main").inert);
+    const action = nav.getByRole("link", { name: "Оставить заявку" });
+    await action.waitFor({ state: "visible" });
+    assert.ok(await action.evaluate(el => !el.classList.contains("beauty-button")));
+    assert.ok(await nav.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return !el.inert && box.width === innerWidth && box.bottom === innerHeight &&
+        box.top === document.querySelector("header").getBoundingClientRect().bottom &&
+        getComputedStyle(document.documentElement).overflowY === "hidden";
+    }));
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".mobile-menu-icon")).strokeWidth === "1.5px");
+    await page.keyboard.press("Tab");
+    assert.ok(await nav.locator("a").first().evaluate(a => a === document.activeElement));
+    await page.keyboard.press("Escape");
+    await nav.waitFor({ state: "hidden" });
+    assert.ok(await page.locator("main").evaluate(el => !el.inert));
+    assert.equal(await page.evaluate(() => scrollY), y);
+    assert.ok(await toggle.evaluate(b => b === document.activeElement));
   }
-  await groups.last().click();
-  await nav.locator('[href="#experts"]').click();
-  assert.equal(new URL(page.url()).hash, "");
-  assert.ok(await page.locator("#experts").evaluate(s => s === document.activeElement));
-  assert.equal(await nav.locator("details[open]").count(), 0);
-  assert.equal(await nav.isVisible(), !mobile);
-  if (mobile) await toggle.click();
-  await groups.first().click();
-  const target = catalog.locator("a:not(.all-topics)").last();
-  const hash = await target.getAttribute("href");
-  await target.click();
-  assert.equal(new URL(page.url()).hash, "");
-  assert.ok(await page.locator(hash).evaluate(el => el === document.activeElement));
-  assert.ok(await catalog.isHidden());
-  const gap = await page.locator(hash).evaluate(el =>
-    el.getBoundingClientRect().top - document.querySelector("header").getBoundingClientRect().bottom);
-  assert.ok(gap >= 0 && gap < 24, "Topic should be directly below the sticky header");
+  for (const hash of targets) {
+    if (mobile) await toggle.click();
+    const link = nav.locator(`a[href="${hash}"]`);
+    await link.waitFor({ state: "visible" });
+    const rect = await link.boundingBox();
+    assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1);
+    if (hash === "#topics") await link.press("Enter");
+    else await link.click();
+    assert.equal(new URL(page.url()).hash, "");
+    if (mobile) await nav.waitFor({ state: "hidden" });
+    else assert.ok(await nav.isVisible());
+    const section = page.locator(hash);
+    assert.ok(await section.evaluate(el => el === document.activeElement));
+    const gap = await section.evaluate(el =>
+      el.getBoundingClientRect().top - document.querySelector("header").getBoundingClientRect().bottom);
+    if (hash === "#contact") {
+      assert.ok(await page.locator("#task").evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+    } else {
+      assert.ok(gap >= 0 && gap < 24, hash + " should be directly below the sticky header");
+    }
+  }
   await page.locator(".site-head .brand").click();
   assert.equal(await page.evaluate(() => scrollY), 0);
   await page.locator(".hero .beauty-button").click();
   assert.equal(new URL(page.url()).hash, "");
   assert.ok(await page.locator("#contact").evaluate(el => el === document.activeElement));
+}
+
+async function checkButtonLabels(page) {
+  const misaligned = await page.locator("button:visible, .beauty-button:visible").evaluateAll(controls =>
+    controls.filter(control => {
+      const label = control.querySelector(":scope > span");
+      if (!label) return true;
+      const box = control.getBoundingClientRect();
+      const text = label.getBoundingClientRect();
+      const style = getComputedStyle(label);
+      const xHeight = parseFloat(style.fontSize) * 1118 / 2048; // Inter 600
+      const trimmed = CSS.supports("text-box", "trim-both ex alphabetic");
+      const center = text.top + text.height / 2 + (trimmed ? 0 : .091 * parseFloat(style.fontSize));
+      return Math.abs(center - (box.top + box.height / 2)) > 1 ||
+        (trimmed && text.height > xHeight + 1.5);
+    }).map(control => control.textContent.trim()));
+  assert.deepEqual(misaligned, [], "Button labels should be centered by x-height");
+}
+
+async function checkSectionSpacing(page, width) {
+  const gaps = await page.evaluate(() => {
+    const box = selector => document.querySelector(selector).getBoundingClientRect();
+    const gap = (above, below) => Math.round(box(below).top - box(above).bottom);
+    return {
+      topics: gap("#topics-title", ".topics"),
+      steps: gap("#steps-title", ".steps"),
+      formats: gap("#formats-title", ".formats summary > span"),
+      about: gap("#about-title", "#about .description"),
+      program: gap("#program-title", "#program .description"),
+      experts: gap("#experts-title", "#experts-title + p"),
+      section: gap("#topics", "#about-title"),
+      contact: gap(".formats", "#contact-title")
+    };
+  });
+  assert.equal(gaps.formats, gaps.topics, "First format must not add another row of padding");
+  assert.equal(gaps.steps, gaps.topics);
+  assert.equal(gaps.about, gaps.program);
+  assert.ok(gaps.section > 2 * gaps.topics && gaps.contact <= 1.5 * gaps.section);
+  if (width <= 430) {
+    assert.deepEqual(gaps, {
+      topics: 20, steps: 20, formats: 20, about: 16, program: 16, experts: 16,
+      section: 56, contact: 80
+    });
+  }
 }
 
 async function checkLanding(page, width, colorScheme) {
@@ -177,7 +288,34 @@ async function checkLanding(page, width, colorScheme) {
     duplicateIds: [], unlabelled: [], brokenLinks: [], overflow: []
   });
   assert.equal(await page.locator("form label").count(), 8);
-  assert.ok(await page.locator(".highlight").evaluate(p => getComputedStyle(p).fontFamily.includes("ALS Mirta")));
+  assert.ok(await page.locator(".duration").evaluateAll(items =>
+    items.length > 0 && items.every(el => el.getClientRects().length === 1)),
+  "Duration must stay on one line, including the en dash");
+  if (width <= 347) {
+    const lead = await page.locator(".intro .lead").boundingBox();
+    const duration = await page.locator(".intro .duration").boundingBox();
+    assert.ok(duration.y > lead.y + 14 && duration.x === lead.x, "Wrap before на 1–3 дня");
+  }
+  assert.ok(await page.locator(".topics li").evaluateAll(cards => cards.every(card => {
+    const bounds = selector => card.querySelector(selector).getBoundingClientRect();
+    const icon = bounds(".topic-icon");
+    const link = bounds("a");
+    return icon.top >= bounds("p").bottom && link.right <= icon.left && link.height >= 44;
+  })), "Topic artwork must not cover the text or the link");
+  assert.ok(await page.locator(".checklist").evaluateAll(lists => lists.every(list => {
+    const left = list.querySelector("h3").getBoundingClientRect().left;
+    return [...list.querySelectorAll("li")].every(item => item.getBoundingClientRect().left > left);
+  })), "Checklist separators should start after the check marks");
+  for (const [selectors, family] of [
+    [".brand, h2, h3, .highlight, .formats summary", "Onest"],
+    [".intro p:not(.lead), #sections a, .beauty-button, button, textarea", "Inter"]
+  ]) {
+    assert.ok(await page.locator(selectors).evaluateAll((items, expected) =>
+      items.every(el => getComputedStyle(el).fontFamily.split(",")[0].trim() === expected),
+    family), "Unexpected font for " + selectors);
+  }
+  await checkSectionSpacing(page, width);
+  await checkButtonLabels(page);
   await checkNavigation(page, width);
   const formats = page.locator(".formats details");
   await formats.last().locator("summary").press("Enter");
@@ -190,8 +328,6 @@ async function checkRequest(page, width) {
     [item.id, item.querySelector("h3").textContent]));
   assert.ok(topics.length);
   const ids = topics.map(([id]) => id);
-  assert.deepEqual(await page.locator(".catalog a:not(.all-topics)").evaluateAll(links =>
-    links.map(a => a.hash.slice(1))), ids);
   assert.deepEqual(await page.locator("[data-topic]").evaluateAll(links => links.map(a => a.dataset.topic)), ids);
   assert.deepEqual(await page.locator("#topic option").evaluateAll(opts =>
     opts.slice(1).map(o => [o.value, o.label])), topics);
@@ -216,6 +352,14 @@ async function checkRequest(page, width) {
   await page.click(".extras summary");
   assert.equal(await page.locator("form .pair").evaluate(el =>
     getComputedStyle(el).gridTemplateColumns.split(" ").length), width < 768 ? 1 : 2);
+  assert.ok(await page.locator("form input, form select, form textarea").evaluateAll(fields =>
+    fields.every(field => {
+      const box = field.getBoundingClientRect();
+      const parent = field.parentElement.getBoundingClientRect();
+      const style = getComputedStyle(field);
+      return box.height >= 44 && box.left >= parent.left && box.right <= parent.right &&
+        parseFloat(style.fontSize) >= 16 && style.borderTopWidth === style.borderBottomWidth;
+    })), "Mobile fields need complete borders, readable text and space for touch");
   await page.fill("#email", "invalid");
   await page.click(".extras summary");
   await page.click("form button");
@@ -225,6 +369,7 @@ async function checkRequest(page, width) {
   await page.fill("#people", "12");
   await page.click("form button");
   assert.ok(await page.isVisible("#draft"));
+  await checkButtonLabels(page);
   const draft = await page.inputValue("#draft");
   for (const value of [task, "Анна", "anna@example.org", topics.at(-1)[1], "12"]) {
     assert.ok(draft.includes(value));
@@ -259,8 +404,10 @@ async function checkRequest(page, width) {
   const origin = "http://127.0.0.1:1313";
   const browser = await chromium.launch({ channel: "chrome" });
   try {
+    await checkShortMenu(browser, origin);
     for (const width of [390, 1366]) await checkRefresh(browser, origin, width);
-    for (const [width, colorScheme] of [[320, "light"], [390, "dark"], [639, "light"], [640, "light"],
+    for (const [width, colorScheme] of [[320, "light"], [347, "light"], [360, "light"], [375, "light"], [390, "dark"],
+      [430, "light"], [639, "light"], [640, "light"],
       [767, "light"], [768, "light"], [992, "light"], [993, "light"], [1023, "dark"],
       [1024, "light"], [1150, "light"], [1200, "dark"], [1201, "light"], [1279, "light"],
       [1280, "light"], [1366, "light"], [1440, "light"], [1920, "light"]]) {
@@ -287,13 +434,14 @@ async function checkRequest(page, width) {
         }), "Use the Beauty.css page layout");
         assert.ok(await page.locator("h1").evaluate((h, lines) => {
           const s = getComputedStyle(h);
-          return s.fontFamily.includes("ALS Sourdine") && s.fontWeight === "500" &&
+          return s.fontFamily.startsWith("Onest") && s.fontWeight === "600" &&
             Math.round(h.offsetHeight / parseFloat(s.lineHeight)) === lines;
-        }, path === "/" ? 2 : 1), "Unexpected Sourdine heading at " + width + "px on " + path);
-        assert.ok(await page.locator("hgroup p").evaluate(p => getComputedStyle(p).fontFamily.includes("ALS Story")));
+        }, path === "/" ? 2 : 1), "Unexpected Onest heading at " + width + "px on " + path);
         if (path === "/") {
           await checkLanding(page, width, colorScheme);
           await checkRequest(page, width);
+        } else {
+          assert.ok(await page.locator("hgroup p").evaluate(p => getComputedStyle(p).fontFamily.startsWith("Inter")));
         }
       }
       // Exercise characters and styles not present on the 404 page.
@@ -306,9 +454,8 @@ async function checkRequest(page, width) {
         return Array.from(document.fonts, f => [f.family.toLowerCase(), f.style, f.weight, f.status].join(" ")).sort();
       });
       assert.deepEqual(faces, [
-        "als mirta normal 400 loaded", "als sourdine normal 500 loaded",
-        "als story italic 400 loaded", "als story normal 400 loaded",
-        "als story normal 700 loaded", "openmono normal 400 loaded",
+        "inter italic 100 900 loaded", "inter normal 100 900 loaded",
+        "onest normal 100 900 loaded", "openmono normal 400 loaded",
       ]);
       assert.deepEqual(errors, []);
       console.log(width, colorScheme, "OK", faces.join(", "));

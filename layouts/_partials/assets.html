@@ -6,7 +6,7 @@
   <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">
 {{ end }}
 {{ if . }}
-  {{ with slice (resources.Get "home.css") (resources.Get "navigation.css") | resources.Concat "landing.css" | minify | fingerprint }}
+  {{ with slice (resources.Get "home.css") (resources.Get "navigation.css") (resources.Get "request.css") | resources.Concat "landing.css" | minify | fingerprint }}
     <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">
   {{ end }}
   {{ with resources.Get "home.js" | js.Build | minify | fingerprint }}
@@ -17,7 +17,7 @@
 <script>
   if (document.fonts) {
     {{ range where $faces "inline" true }}
-      document.fonts.load({{ printf "%v 16px %q" .weight .family }}).catch(() => {});
+      document.fonts.load({{ printf "16px %q" .family }}).catch(() => {});
     {{ end }}
   }
 </script>

@@ -21,16 +21,8 @@
 }
 
 .site-head .bar {
-  inline-size: min(1110px, 100% - 30px);
+  flex-wrap: wrap;
   min-block-size: calc(var(--head-height) - 1px);
-  padding-block: 0;
-}
-
-@media (max-width: 1279px) {
-  :root { --head-height: 3.125rem; }
-}
-@media (max-width: 1200px) {
-  .site-head .bar { inline-size: calc(100% - 30px); }
 }
 
 .site-head a, .site-head summary { text-decoration: none; }
@@ -44,13 +36,12 @@
 }
 
 @media (max-width: 1279px) {
-  .site-head .head-action { min-block-size: 2.5rem; padding-block: .4rem; }
+  :root { --head-height: 3.5rem; }
 }
 
 .mobile-menu { display: none; }
 #sections { display: flex; align-items: center; gap: clamp(1.25rem, 2.25vw, 2.25rem); }
-#sections details { position: relative; margin: 0; padding: 0; border: 0; }
-#sections > a, #sections summary, .submenu a {
+#sections > a {
   display: flex;
   align-items: center;
   min-block-size: 2.75rem;
@@ -58,53 +49,13 @@
   font-weight: 400;
 }
 
-#sections summary { gap: .65rem; list-style: none; }
-#sections summary::-webkit-details-marker { display: none; }
-#sections summary::after {
-  content: "";
-  inline-size: .48rem;
-  block-size: .48rem;
-  margin-block-end: .25rem;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg);
+@media (width > 62rem) {
+  #sections > .mobile-action { display: none; }
 }
-#sections details[open] summary::after {
-  transform: rotate(225deg);
-  margin-block: .25rem 0;
-}
-#sections summary:hover, #sections details[open] summary { color: var(--beauty-hover); }
-
-.submenu {
-  position: absolute;
-  inset-block-start: calc(100% + .5rem);
-  inset-inline-end: -1.25rem;
-  inline-size: 15rem;
-  max-block-size: calc(100dvh - var(--head-height) - 1rem);
-  overflow: auto;
-  padding: .75rem;
-  background: var(--beauty-background);
-  border: 1px solid var(--beauty-border);
-  border-radius: 1rem;
-  box-shadow: 0 .75rem 2rem #0002;
-}
-.submenu a { padding: .65rem .85rem; border-radius: .6rem; }
-.submenu a:hover, .submenu a:focus-visible { background: var(--beauty-surface); }
-
-.catalog {
-  inset-inline: -1.25rem auto;
-  inline-size: 34rem;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-}
-.catalog a:not(.all-topics) { display: block; }
-.catalog span { display: block; color: var(--beauty-muted); font-size: .93rem; }
-.all-topics { grid-column: 1 / -1; margin-block-start: .5rem; border-top: 1px solid var(--beauty-border); }
 
 @media (max-width: 62rem) {
   .site-head .bar { gap: .5rem; }
-  .site-head .brand { font-size: .95rem; letter-spacing: .1em; }
-  .site-head .head-action { padding-inline: .8rem; font-size: .94rem; }
+  .site-head .head-action { display: none; }
   .mobile-menu {
     order: 1;
     display: block;
@@ -113,78 +64,96 @@
     border: 0;
   }
   .menu-toggle {
-    margin: 0;
-    list-style: none;
     display: grid;
     place-items: center;
-    background: transparent;
-    color: var(--beauty-heading);
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
+    inline-size: 44px;
+    block-size: 44px;
+    margin: 0;
     padding: 0;
-    border: 1px solid var(--beauty-border);
-    border-radius: .625rem;
+    color: var(--beauty-heading);
+    list-style: none;
+    cursor: pointer;
   }
-  .menu-toggle span::before, .menu-toggle span::after {
-    content: "";
-    display: block;
-    inline-size: 1.15rem;
-    block-size: 2px;
-    background: currentColor;
-  }
-  .menu-toggle span::after { margin-block-start: 4px; }
   .menu-toggle::-webkit-details-marker { display: none; }
-  .mobile-menu[open] span::before { transform: translateY(3px) rotate(45deg); }
-  .mobile-menu[open] span::after { transform: translateY(-3px) rotate(-45deg); }
-  .mobile-menu:not([open]) + #sections { display: none; }
+
+  /* Hugo Mini's four dots extend into a cross as the icon turns. */
+  .mobile-menu-icon {
+    display: block;
+    inline-size: 24px;
+    block-size: 24px;
+    transform-origin: center;
+  }
+  .mobile-menu-icon path { stroke-dasharray: 0 2; }
+  .mobile-menu[open] .mobile-menu-icon {
+    transform: rotate(90deg);
+    stroke-width: 1.5;
+  }
+  .mobile-menu[open] .mobile-menu-icon path { stroke-dasharray: 1 2; }
+
   #sections {
     display: block;
+    position: fixed;
+    inset: var(--head-height) 0 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-block: clamp(1rem, 5vh, 2.5rem) max(1rem, env(safe-area-inset-bottom));
+    background: var(--beauty-background);
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #sections > a {
+    min-block-size: clamp(4rem, 10vh, 4.75rem);
+    padding: .875rem var(--gutter);
+    font-size: clamp(1.25rem, 6vw, 1.5rem);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  #sections > a:focus-visible { outline-offset: -3px; }
+  .mobile-menu[open] + #sections {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .site-head:has(.mobile-menu[open]) { border-color: transparent; }
+  :root:has(.mobile-menu[open] + .menu-overlay) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  /* If the script fails, expanding the native disclosure must not cover link targets. */
+  .site-head:has(.mobile-menu[open] + :not(.menu-overlay)) { position: static; }
+  .mobile-menu[open] + #sections:not(.menu-overlay) {
+    position: static;
     order: 2;
     inline-size: 100%;
-    position: absolute;
-    inset: 100% 0 auto;
-    max-block-size: calc(100dvh - var(--head-height) - 1rem);
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding: .5rem var(--gutter) 1rem;
-    background: var(--beauty-background);
-    border-bottom: 1px solid var(--beauty-border);
-    box-shadow: 0 1rem 1.25rem #0001;
+    padding: 0;
   }
-  #sections > a, #sections summary {
-    justify-content: space-between;
-    font-size: 1.17rem;
-    min-block-size: 3.25rem;
+
+  @media (prefers-reduced-motion: no-preference) {
+    .mobile-menu-icon {
+      --turn: 400ms cubic-bezier(.22, 1, .36, 1);
+      transition: transform var(--turn), stroke-width var(--turn);
+    }
+    .mobile-menu-icon path { transition: stroke-dasharray var(--turn); }
+    #sections.menu-overlay { transition: opacity .3s ease, visibility .3s ease; }
   }
-  #sections > * + * { border-top: 1px solid var(--beauty-border); }
-  .submenu {
-    position: static;
-    display: block;
-    inline-size: auto;
-    max-block-size: none;
-    padding: 0 0 .5rem;
-    box-shadow: none;
-    border: 0;
-    border-radius: 0;
+  @media (forced-colors: active) {
+    .menu-toggle { color: ButtonText; }
   }
 }
 
-/* Keep the expanded sections in the document flow when scripts are disabled. */
+/* Without scripts, leave the same links in the page flow. */
 @media (max-width: 62rem) and (scripting: none) {
   .site-head { position: static; }
   .mobile-menu { display: none; }
-  .mobile-menu:not([open]) + #sections {
-    display: block;
+  #sections {
+    order: 2;
+    inline-size: 100%;
     position: static;
     padding: 0;
-    max-block-size: none;
-    border: 0;
-    box-shadow: none;
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
   }
-}
-
-@media (max-width: 22rem) {
-  .site-head .bar { gap: .25rem; }
-  .site-head .brand { font-size: .875rem; }
-  .site-head .head-action { padding-inline: .55rem; font-size: .875rem; }
 }

@@ -3,6 +3,10 @@ title = 'practica.expert'
 defaultContentLanguage = 'ru'
 disableKinds = ['taxonomy', 'term', 'RSS', 'sitemap']
 
+[build]
+  # Writing jsconfig.json in the watched assets folder can trigger a rebuild loop.
+  noJSConfigInAssets = true
+
 [languages.ru]
   languageCode = 'ru-RU'
   languageName = 'Русский'

@@ -1,0 +1,86 @@
+/* The brief and its read-only preview use the same field geometry. */
+#contact {
+  --contact-space: clamp(2.5rem, 5vw, 4rem);
+  margin-block-start: var(--contact-space);
+  padding-block: var(--contact-space);
+  background: var(--beauty-surface);
+}
+#contact h2 { margin-block-end: var(--text-gap); }
+#brief { max-inline-size: 44rem; margin-inline: auto; }
+#brief-hint, #brief-fallback {
+  max-inline-size: 34rem;
+  margin-inline: auto;
+  text-align: center;
+  text-wrap: balance;
+}
+.paper {
+  --field-gap: 1.5rem;
+  margin-block-start: 2rem;
+  padding: var(--inset);
+  border-radius: var(--radius);
+  background: var(--beauty-background);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+#request, #result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--field-gap);
+}
+.paper label, .extras summary {
+  color: var(--beauty-heading);
+  font-weight: 550;
+  line-height: 1.375;
+}
+.paper label { margin-block-end: .5rem; }
+.paper :is(input, select, textarea) {
+  margin: 0;
+  min-inline-size: 0;
+  min-block-size: 3rem;
+  padding: .6875rem .875rem;
+  border-radius: .75rem;
+}
+.paper textarea { min-block-size: 6rem; }
+.topic-field { position: relative; }
+.topic-field select {
+  appearance: none;
+  padding-inline-end: 2.5rem;
+  cursor: pointer;
+}
+.topic-field::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 1.125rem;
+  inset-block-end: 1.375rem;
+  inline-size: .5rem;
+  block-size: .5rem;
+  border: solid var(--beauty-heading);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+#draft { field-sizing: content; min-block-size: 10rem; max-block-size: 24rem; }
+.paper :is(input, select, textarea):hover { border-color: var(--beauty-heading); }
+.paper :is(input, select, textarea):focus {
+  outline: 2px solid var(--beauty-hover);
+  outline-offset: -2px;
+}
+.paper :user-invalid { border-color: var(--beauty-hover); }
+.extras { margin: 0; padding: 0; border-block-width: var(--rule-width); }
+.extras summary { padding-block: 1rem; }
+.extras .pair { gap: var(--field-gap); padding-block-end: var(--field-gap); }
+.paper button { min-block-size: 3.5rem; padding-block: .75rem; }
+#request button { justify-self: start; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+#edit { color: var(--beauty-heading); background: var(--beauty-surface); }
+#edit:hover { color: var(--beauty-hover); }
+#feedback:not(:empty) { margin-block-start: .875rem; }
+
+@media (max-width: 639px) {
+  .paper {
+    --field-gap: 1.25rem;
+    padding: 1.25rem 1rem;
+    margin-block-start: 1.5rem;
+  }
+  .paper button { inline-size: 100%; min-block-size: 3rem; }
+}

@@ -3,15 +3,14 @@
     {{ errorf "Invalid topic id for %q" .title }}
   {{ end }}
   <li{{ if $.selectable }} id="{{ .id }}"{{ end }}>
-    {{ if $.selectable }}
-      {{ partial "topic-icon.html" .id }}
-    {{ else }}
+    {{ if not $.selectable }}
       <span class="number" aria-hidden="true">{{ printf "%02d" (add $i 1) }}</span>
     {{ end }}
     <h3>{{ .title }}</h3>
     <p>{{ .text }}</p>
     {{ if $.selectable }}
-      <a href="#contact" data-topic="{{ .id }}" aria-label="Выбрать тему «{{ .title }}»">Выбрать тему <span aria-hidden="true">↘</span></a>
+      <a href="#contact" data-topic="{{ .id }}" aria-label="Выбрать тему «{{ .title }}»">Выбрать тему</a>
+      {{ partial "topic-icon.html" .id }}
     {{ end }}
   </li>
 {{ end }}

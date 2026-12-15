@@ -5,23 +5,16 @@
     <section class="hero" aria-labelledby="headline">
       <div class="wrap">
         <div class="intro">
-          <hgroup>
-            <p class="label">{{ .label }}</p>
-            <h1 id="headline">{{ .first }}<br>{{ .second }} <span>{{ .accent }}</span></h1>
-          </hgroup>
-          <p class="lead">{{ .lead }}</p>
+          <h1 id="headline">{{ .first }}<br>{{ .second }} <span>{{ .accent }}</span></h1>
+          <p class="lead">{{ .lead }} <span class="duration">{{ .duration }}</span></p>
           <p>{{ .text }}</p>
-          <a class="beauty-button" href="#contact">{{ $.Params.contact.action }}
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
-              <path d="M2 3l13 12M4 15h11V4"/>
-            </svg>
-          </a>
+          <a class="beauty-button" href="#contact"><span>{{ $.Params.contact.action }}</span></a>
         </div>
         {{ with resources.Get "workshop.webp" | fingerprint }}
           {{ $small := resources.Get "workshop-small.webp" | fingerprint }}
           <img class="workshop" alt="" width="{{ .Width }}" height="{{ .Height }}" fetchpriority="high"
                src="{{ .RelPermalink }}" srcset="{{ $small.RelPermalink }} {{ $small.Width }}w, {{ .RelPermalink }} {{ .Width }}w"
-               sizes="(max-width: 767px) 310px, (max-width: 1150px) 49vw, 560px">
+               sizes="(max-width: 767px) 280px, (max-width: 1159px) calc(49vw - 16px), 552px">
         {{ end }}
       </div>
     </section>
@@ -43,12 +36,11 @@
     <section class="wrap band" id="experts" aria-labelledby="experts-title">
       <div class="panel pair">
         <div>
-          <p class="label">{{ .label }}</p>
           <h2 id="experts-title">{{ .title }}</h2>
           {{ range .text }}<p>{{ . }}</p>{{ end }}
         </div>
         <div class="quote">
-          <p class="highlight">{{ .highlight }}</p>
+          <p class="highlight"><span>«</span>{{ .highlight }}<span>»</span></p>
           <p>{{ .note }}</p>
         </div>
       </div>
@@ -66,12 +58,11 @@
 
   {{ with .Params.formats }}
     <section class="wrap band" id="formats" aria-labelledby="formats-title">
-      <p class="label">{{ .label }}</p>
       <h2 id="formats-title">{{ .title }}</h2>
       <div class="formats">
         {{ range $i, $item := .items }}
           <details name="formats"{{ if eq $i 0 }} open{{ end }}>
-            <summary>{{ .title }}</summary>
+            <summary><span>{{ .title }}{{ with .duration }} <span class="duration">{{ . }}</span>{{ end }}</span></summary>
             <p>{{ .text }}</p>
           </details>
         {{ end }}
@@ -90,9 +81,8 @@
 {{ define "footer" }}
   <footer>
     <div class="wrap bar">
-      <strong class="brand">PRACTICA</strong>
       {{ with .Params.hero }}<span>{{ .first }} {{ .second }} {{ .accent }}</span>{{ end }}
-      <a href="#top">Наверх ↑</a>
+      <a href="#top">Наверх</a>
     </div>
   </footer>
 {{ end }}

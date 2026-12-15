@@ -1,18 +1,22 @@
 <p id="brief-fallback">Для черновика заявки нужен JavaScript. Можно записать задачу, направление обучения, число участников, сроки и свои контакты в заметках.</p>
 <div id="brief" hidden>
-  <p class="intro" id="brief-hint">{{ .Params.contact.text }}</p>
+  <p id="brief-hint">{{ .Params.contact.text }}</p>
   <div class="paper">
     {{/* Only the local script reads these controls. No form data is submitted. */}}
     <form id="request" autocomplete="off" aria-describedby="brief-hint">
-      <label for="task">Задача обучения <span>Обязательно</span></label>
-      <textarea id="task" rows="3" placeholder="Например, научить менеджеров проверять продуктовые гипотезы" required></textarea>
-      <label for="topic">Направление обучения</label>
-      <select id="topic">
-        <option value="">Пока не выбрано</option>
-        {{ range .Params.topics.items }}<option value="{{ .id }}">{{ .title }}</option>{{ end }}
-      </select>
+      <div>
+        <label for="task">Задача обучения</label>
+        <textarea id="task" rows="3" placeholder="Например, научить команду проверять гипотезы" required></textarea>
+      </div>
+      <div class="topic-field">
+        <label for="topic">Направление обучения</label>
+        <select id="topic">
+          <option value="">Пока не выбрано</option>
+          {{ range .Params.topics.items }}<option value="{{ .id }}">{{ .title }}</option>{{ end }}
+        </select>
+      </div>
       <details class="extras">
-        <summary>Участники, сроки и контакты <span>По желанию</span></summary>
+        <summary>Участники, сроки и контакты</summary>
         <div class="pair">
           <div>
             <label for="people">Количество участников</label>
@@ -40,16 +44,20 @@
           </div>
         </div>
       </details>
-      <button type="submit">Составить черновик</button>
+      <button type="submit"><span>Составить черновик</span></button>
     </form>
     <div id="result" hidden>
-      <label for="draft">Черновик заявки</label>
-      <textarea id="draft" rows="10" readonly></textarea>
-      <div class="actions">
-        <button type="button" id="copy">Скопировать текст</button>
-        <button type="button" id="edit">Изменить</button>
+      <div>
+        <label for="draft">Черновик заявки</label>
+        <textarea id="draft" rows="7" readonly></textarea>
       </div>
-      <p role="status" id="feedback"></p>
+      <div>
+        <div class="actions">
+          <button type="button" id="copy"><span>Скопировать текст</span></button>
+          <button type="button" id="edit"><span>Изменить</span></button>
+        </div>
+        <p role="status" id="feedback"></p>
+      </div>
     </div>
   </div>
 </div>

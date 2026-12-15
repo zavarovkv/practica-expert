@@ -1,24 +1,37 @@
-// The menu and its nested disclosures open without JavaScript.
 const header = document.querySelector(".site-head");
 const mobileMenu = header.querySelector(".mobile-menu");
+const toggle = mobileMenu.querySelector("summary");
 const sections = header.querySelector("nav");
+const mobile = window.matchMedia("(max-width: 62rem)");
+const background = document.querySelectorAll("body > :is(main, footer, .skip)");
 
-function closeGroups() {
-  for (const group of sections.querySelectorAll("details[open]")) group.open = false;
+function syncMenu() {
+  const open = mobile.matches && mobileMenu.open;
+  sections.inert = mobile.matches && !open;
+  for (const element of background) element.inert = open;
+  if (open) sections.scrollTop = 0;
 }
 
 function closeMenu() {
+  if (!mobileMenu.open) return;
   mobileMenu.open = false;
-  closeGroups();
+  // Restore focus targets before following an in-page link.
+  syncMenu();
 }
 
-mobileMenu.addEventListener("toggle", () => {
-  if (!mobileMenu.open) closeGroups();
+// Only animate user interaction, never the first paint or a breakpoint change.
+toggle.addEventListener("click", () => sections.classList.add("menu-overlay"));
+mobileMenu.addEventListener("toggle", syncMenu);
+mobile.addEventListener("change", () => {
+  sections.classList.remove("menu-overlay");
+  mobileMenu.open = false;
+  syncMenu();
 });
+syncMenu();
 
 document.addEventListener("click", event => {
   const link = event.target.closest('a[href^="#"]');
-  if (!header.contains(event.target) || link) closeMenu();
+  if (!header.contains(event.target)) closeMenu();
 
   // Keep native links for deep links, modified clicks and script-free navigation.
   if (!link || event.defaultPrevented || event.button !== 0 ||
@@ -26,6 +39,7 @@ document.addEventListener("click", event => {
   const target = document.getElementById(link.hash.slice(1));
   if (!target) return;
   event.preventDefault();
+  closeMenu();
   if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
   if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
   target.focus({ preventScroll: true });
@@ -37,15 +51,8 @@ header.addEventListener("focusout", event => {
 });
 
 document.addEventListener("keydown", event => {
-  if (event.key !== "Escape") return;
-  const open = sections.querySelector("details[open]");
-  if (open) {
-    open.open = false;
-    open.querySelector("summary").focus();
-  } else if (mobileMenu.open) {
-    closeMenu();
-    mobileMenu.querySelector("summary").focus();
-  }
+  if (event.key !== "Escape" || !mobileMenu.open || event.defaultPrevented || event.isComposing) return;
+  event.preventDefault();
+  closeMenu();
+  toggle.focus({ preventScroll: true });
 });
-
-window.matchMedia("(max-width: 62rem)").addEventListener("change", closeMenu);

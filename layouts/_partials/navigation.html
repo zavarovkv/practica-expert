@@ -1,32 +1,23 @@
 <header class="site-head">
   <div class="wrap bar">
-    <a class="brand" href="#top" aria-label="PRACTICA, в начало страницы">PRACTICA</a>
+    <a class="brand" href="#top" aria-label="{{ .Params.brand }}, в начало страницы">{{ .Params.brand }}</a>
     <details class="mobile-menu">
       <summary class="menu-toggle" aria-controls="sections" aria-label="Меню разделов">
-        <span aria-hidden="true"></span>
+        <svg class="mobile-menu-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" aria-hidden="true" focusable="false">
+          <path d="M3.5 3.5L12 12" pathLength="1" />
+          <path d="M20.5 20.5L12 12" pathLength="1" />
+          <path d="M20.5 3.5L12 12" pathLength="1" />
+          <path d="M3.5 20.5L12 12" pathLength="1" />
+        </svg>
       </summary>
     </details>
     <nav id="sections" aria-label="Разделы страницы">
-      <details name="navigation">
-        <summary>Направления</summary>
-        <div class="submenu catalog">
-          {{ range .Params.topics.items }}
-            <a href="#{{ .id }}"><strong>{{ .title }}</strong><span>{{ .hint }}</span></a>
-          {{ end }}
-          <a class="all-topics" href="#topics">Все направления</a>
-        </div>
-      </details>
-      <a href="#formats">Форматы</a>
-      <a href="#program">Пример программы</a>
-      <details name="navigation">
-        <summary>О бюро</summary>
-        <div class="submenu">
-          <a href="#about">Наш подход</a>
-          <a href="#experts">Эксперты</a>
-          <a href="#steps">Этапы работы</a>
-        </div>
-      </details>
+      <a href="#topics">Направления</a>
+      <a href="#formats">{{ .Params.formats.label }}</a>
+      <a href="#program">{{ .Params.program.label }}</a>
+      <a href="#about">{{ .Params.about.label }}</a>
+      <a class="mobile-action" href="#contact">{{ .Params.contact.menu }}</a>
     </nav>
-    <a class="beauty-button head-action" href="#contact">{{ .Params.contact.action }}</a>
+    <a class="beauty-button head-action" href="#contact"><span>{{ .Params.contact.action }}</span></a>
   </div>
 </header>

@@ -1,27 +1,19 @@
-{{- /* Resolve once per build. Visitors always get the verified files from this site. */ -}}
+{{- /* Embed the two primary faces. Load italic and monospace on demand. */ -}}
 {{- $faces := slice -}}
 {{- range site.Data.fonts -}}
   {{- $file := resources.Get .source -}}
-  {{- $ext := path.Ext .source -}}
-  {{- if and (not $file) (hasPrefix .source "private-fonts/") -}}
-    {{- $url := printf "https://zavarov.com/%s.%s%s" (strings.TrimSuffix $ext .source) .sha256 $ext -}}
-    {{- $file = resources.GetRemote $url -}}
-  {{- end -}}
   {{- if not $file -}}
     {{- errorf "Missing font %s" .source -}}
   {{- else if ne (crypto.SHA256 $file.Content) .sha256 -}}
     {{- errorf "Unexpected SHA-256 for %s" .source -}}
   {{- else -}}
-    {{- $format := cond (eq $ext ".otf") "opentype" "woff2" -}}
     {{- $src := "" -}}
     {{- if .inline -}}
-      {{- $src = printf "data:font/%s;base64,%s" (strings.TrimPrefix "." $ext) (encoding.Base64Encode $file.Content) -}}
+      {{- $src = printf "data:font/woff2;base64,%s" (encoding.Base64Encode $file.Content) -}}
     {{- else -}}
-      {{- $path := replace .source "private-fonts/" "fonts/" -}}
-      {{- $font := $file | resources.Copy $path | fingerprint -}}
-      {{- $src = $font.RelPermalink -}}
+      {{- $src = ($file | fingerprint).RelPermalink -}}
     {{- end -}}
-    {{- $faces = $faces | append (merge . (dict "url" $src "format" $format)) -}}
+    {{- $faces = $faces | append (merge . (dict "url" $src)) -}}
   {{- end -}}
 {{- end -}}
 {{- return $faces -}}
