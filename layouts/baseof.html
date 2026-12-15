@@ -22,6 +22,14 @@
         <script defer src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>
       {{ end }}
     {{ end }}
+    {{/* Start decoding the embedded faces before laying out any text. */}}
+    <script>
+      if (document.fonts) {
+        {{ range where $faces "inline" true }}
+          document.fonts.load({{ printf "%v 16px %q" .weight .family }}).catch(() => {});
+        {{ end }}
+      }
+    </script>
   </head>
   <body id="top">
     {{ block "header" . }}{{ end }}

@@ -7,9 +7,12 @@ async function checkRefresh(browser, origin, width) {
   const page = await browser.newPage({ viewport });
   await page.addInitScript(() => {
     window.shiftScore = 0;
+    window.shiftSources = [];
     new PerformanceObserver(list => {
       for (const entry of list.getEntries()) {
-        if (!entry.hadRecentInput) window.shiftScore += entry.value;
+        if (entry.hadRecentInput) continue;
+        window.shiftScore += entry.value;
+        window.shiftSources.push(...entry.sources.map(s => s.node?.className || s.node?.nodeName));
       }
     }).observe({ type: "layout-shift", buffered: true });
     window.measure = () => ["header", "h1 span", ".intro .lead", ".hero .beauty-button"].map(s => {
@@ -22,6 +25,7 @@ async function checkRefresh(browser, origin, width) {
         return requestAnimationFrame(firstFrame);
       }
       window.initialLayout = window.measure();
+      window.firstFonts = [...document.fonts].map(face => [face.family, face.weight, face.status]);
     }
     requestAnimationFrame(firstFrame);
   });
@@ -37,9 +41,14 @@ async function checkRefresh(browser, origin, width) {
     const result = await page.evaluate(async () => {
       await document.fonts.ready;
       await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
-      return { initial: window.initialLayout, final: window.measure(), score: window.shiftScore };
+      return { initial: window.initialLayout, final: window.measure(), score: window.shiftScore,
+        sources: window.shiftSources, fonts: window.firstFonts };
     });
     console.log("Refresh", width, visit, "CLS", result.score);
+    if (result.score || JSON.stringify(result.initial) !== JSON.stringify(result.final)) {
+      console.log("Initial", JSON.stringify(result.initial), "Final", JSON.stringify(result.final));
+      console.log("Fonts", JSON.stringify(result.fonts), "Sources", JSON.stringify(result.sources));
+    }
     assert.ok(result.score < 0.001, "Layout shifted on " + visit);
     assert.deepEqual(result.initial, result.final, "First frame differs on " + visit);
     if (baseline) assert.deepEqual(result.final, baseline, "Layout changed on reload");
