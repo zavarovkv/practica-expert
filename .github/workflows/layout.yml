@@ -16,7 +16,7 @@ jobs:
           (async () => {
             const browser = await chromium.launch({channel:"chrome"});
             try {
-              for (const url of ["https://yasno.live/kid","https://practica.expert/"]) {
+              for (const url of ["https://yasno.live/kid"]) {
                 const page=await browser.newPage({viewport:{width:1440,height:960}});
                 await page.route("**/*",route=>{
                   const u=new URL(route.request().url());
@@ -27,30 +27,32 @@ jobs:
                   const res=await page.goto(url,{waitUntil:"domcontentloaded",timeout:35000});
                   console.log("Site",url,res.status());
                   await page.waitForTimeout(3000);
-                  for(const width of [1440,390,1920,1280,1200,1100,1024,992,900,768,600,480,375,320]){
+                  for(const width of [1440,390,1280,1201,1200,1150,1140,1089,1024,1000,993,992,820,768,767,720,640,640,601,575,480,320]){
                     await page.setViewportSize({width,height:900});
                     await page.waitForTimeout(420);
                     const result=await page.evaluate(async () => {
-                      await document.fonts.ready;
+                      await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,2000))]);
                       function shape(el){
                         const {x,y,width,height}=el.getBoundingClientRect();
                         const css=getComputedStyle(el);
                         const dims=[x,y,width,height].map(Math.round);
-                        const props=['fontSize','lineHeight','borderRadius','rowGap','columnGap','maxWidth','paddingLeft','paddingTop','textAlign','backgroundColor'];
+                        const props=['fontSize','lineHeight','borderRadius','rowGap','columnGap','maxWidth','paddingLeft','paddingTop','textAlign','backgroundColor','boxShadow','color','overflow'];
                         const styles=Object.fromEntries(props.map(k=>[k,css[k]]).filter(([k,v])=>!["none","normal","0px","start","rgba(0, 0, 0, 0)"].includes(v)));
                         return [el.nodeName,dims,styles];
                       }
                       const all=[...document.querySelectorAll("body *")].filter(el=>el.getBoundingClientRect().width>0&&el.getBoundingClientRect().height>0);
                       const heads=all.filter(el=>/^H[12]$/.test(el.nodeName));
-                      const top=all.filter(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.top<2350&&(r.width>innerWidth*.45||r.height>145||["IMG","PICTURE","BUTTON","H1","H2"].includes(el.nodeName))});
-                      const widths=[...new Set(all.filter(el=>{const r=el.getBoundingClientRect();return Math.abs(r.x*2+r.width-innerWidth)<2&&r.width>innerWidth*.4&&r.height>32}).map(el=>Math.round(el.getBoundingClientRect().width)))].sort((a,b)=>b-a).slice(0,9);
-                      return {widths,heads:heads.slice(0,10).map(shape),top:[...new Set(top.map(el=>JSON.stringify(shape(el))))].slice(0,95)};
+                      const top=all.filter(el=>!el.closest('header') && !el.querySelector('header') && ["H1","H2","H3","UL","SECTION","LI","A","P","BUTTON","IMG","SUMMARY","INPUT","PICTURE"].includes(el.nodeName)).map(shape);
+                      const hero=heads[0].closest('section');
+                      const band=hero?.nextElementSibling;
+                      const first=all.find(el=>el.nodeName==="LI"&&el.getBoundingClientRect().y>hero?.getBoundingClientRect().bottom+100);
+                      const header=document.querySelector('header');
+                      const m=el=>el?shape(el)[1]:[];
+                      const logo=header?.querySelector('img')
+                      return {top,base:[m(header),m(logo),m(heads[0]),m(hero),m(band),m(first),m(first?.parentNode),m(heads[2])]};
                     });
-                    console.log("Widths",width,JSON.stringify(result.widths),JSON.stringify(result.heads.slice(0,2)));
-                    if([390,1440].includes(width)){
-                      result.heads.forEach(el=>console.log("Heading",width,JSON.stringify(el)));
-                      result.top.forEach(el=>console.log("Box",width,el));
-                    }
+                    console.log("Measures",width,JSON.stringify(result.base));
+                    if(width===1440||width===390) result.top.forEach(el=>console.log("Element",width,JSON.stringify(el)));
                   }
                 }catch(e){console.log("Issue",e.message.slice(0,180))}
                 await page.close();
