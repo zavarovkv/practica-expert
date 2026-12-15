@@ -94,7 +94,13 @@ async function checkNavigation(page, width) {
     };
   });
   console.log("Layout", width, JSON.stringify(metrics));
-  assert.ok(metrics.header <= (mobile ? 66 : 78), "Header wrapped at " + width);
+  assert.equal(metrics.header, width >= 1280 ? 80 : 50, "Header height at " + width);
+  const widths = await page.evaluate(() => [".site-head .bar", ".hero .wrap", "#topics", "#steps"]
+    .map(s => document.querySelector(s).getBoundingClientRect().width));
+  const content = Math.min(1128, width - 32);
+  assert.deepEqual(widths, [width <= 1200 ? width - 30 : 1110, Math.min(1120, width - 30), content, content]);
+  assert.ok(await page.locator(".workshop").evaluate(img => img.complete && img.naturalWidth > 0));
+  assert.equal(await page.locator(".shortcuts").count(), 0);
   if (width >= 1280) assert.ok(metrics.button <= 768, "Primary button below the fold");
   assert.ok(metrics.task + metrics.header < 700, "Required field below the fold");
   await page.keyboard.press("Tab");
@@ -118,7 +124,8 @@ async function checkNavigation(page, width) {
   }
   await groups.last().click();
   await nav.locator('[href="#experts"]').click();
-  assert.equal(new URL(page.url()).hash, "#experts");
+  assert.equal(new URL(page.url()).hash, "");
+  assert.ok(await page.locator("#experts").evaluate(s => s === document.activeElement));
   assert.equal(await nav.locator("details[open]").count(), 0);
   assert.equal(await nav.isVisible(), !mobile);
   if (mobile) await toggle.click();
@@ -126,17 +133,17 @@ async function checkNavigation(page, width) {
   const target = catalog.locator("a:not(.all-topics)").last();
   const hash = await target.getAttribute("href");
   await target.click();
-  assert.equal(new URL(page.url()).hash, hash);
+  assert.equal(new URL(page.url()).hash, "");
+  assert.ok(await page.locator(hash).evaluate(el => el === document.activeElement));
   assert.ok(await catalog.isHidden());
-  assert.ok(await page.evaluate(() =>
-    document.getElementById(location.hash.slice(1)).getBoundingClientRect().top >=
-    document.querySelector("header").getBoundingClientRect().bottom
-  ), "Sticky header obscures the selected topic");
+  const gap = await page.locator(hash).evaluate(el =>
+    el.getBoundingClientRect().top - document.querySelector("header").getBoundingClientRect().bottom);
+  assert.ok(gap >= 0 && gap < 24, "Topic should be directly below the sticky header");
   await page.locator(".site-head .brand").click();
-  const link = page.locator(".shortcuts a").first();
-  const shortcut = await link.getAttribute("href");
-  await link.click();
-  assert.equal(new URL(page.url()).hash, shortcut);
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  await page.locator(".hero .beauty-button").click();
+  assert.equal(new URL(page.url()).hash, "");
+  assert.ok(await page.locator("#contact").evaluate(el => el === document.activeElement));
 }
 
 async function checkLanding(page, width, colorScheme) {
@@ -164,14 +171,18 @@ async function checkLanding(page, width, colorScheme) {
   assert.deepEqual(layout, {
     surfaces: [background, background, background],
     sections: 8,
-    topics: width <= 608 ? 1 : width <= 1088 ? 2 : 4,
-    steps: width <= 608 ? 1 : width <= 1088 ? 2 : 3,
+    topics: width < 640 ? 1 : 2,
+    steps: width < 640 ? 1 : width < 1024 ? 2 : 3,
 
     duplicateIds: [], unlabelled: [], brokenLinks: [], overflow: []
   });
   assert.equal(await page.locator("form label").count(), 8);
   assert.ok(await page.locator(".highlight").evaluate(p => getComputedStyle(p).fontFamily.includes("ALS Mirta")));
   await checkNavigation(page, width);
+  const formats = page.locator(".formats details");
+  await formats.last().locator("summary").press("Enter");
+  assert.ok(await formats.first().locator("p").isHidden());
+  assert.ok(await formats.last().locator("p").isVisible());
 }
 
 async function checkRequest(page, width) {
@@ -179,16 +190,16 @@ async function checkRequest(page, width) {
     [item.id, item.querySelector("h3").textContent]));
   assert.ok(topics.length);
   const ids = topics.map(([id]) => id);
-  for (const selector of [".catalog a:not(.all-topics)", ".shortcuts a"]) {
-    assert.deepEqual(await page.locator(selector).evaluateAll(links => links.map(a => a.hash.slice(1))), ids);
-  }
+  assert.deepEqual(await page.locator(".catalog a:not(.all-topics)").evaluateAll(links =>
+    links.map(a => a.hash.slice(1))), ids);
   assert.deepEqual(await page.locator("[data-topic]").evaluateAll(links => links.map(a => a.dataset.topic)), ids);
   assert.deepEqual(await page.locator("#topic option").evaluateAll(opts =>
     opts.slice(1).map(o => [o.value, o.label])), topics);
   assert.ok(await page.isHidden("#brief-fallback"));
 
   await page.locator("[data-topic]").last().click();
-  assert.equal(new URL(page.url()).hash, "#contact");
+  assert.equal(new URL(page.url()).hash, "");
+  assert.ok(await page.locator("#contact").evaluate(el => el === document.activeElement));
   assert.equal(await page.inputValue("#topic"), ids.at(-1));
   // Chrome can fetch the favicon after the page load and fragment navigation.
   // Finish those requests before entering any information into the form.
@@ -204,7 +215,7 @@ async function checkRequest(page, width) {
   assert.ok(await page.isHidden("#person"));
   await page.click(".extras summary");
   assert.equal(await page.locator("form .pair").evaluate(el =>
-    getComputedStyle(el).gridTemplateColumns.split(" ").length), width <= 768 ? 1 : 2);
+    getComputedStyle(el).gridTemplateColumns.split(" ").length), width < 768 ? 1 : 2);
   await page.fill("#email", "invalid");
   await page.click(".extras summary");
   await page.click("form button");
@@ -249,9 +260,10 @@ async function checkRequest(page, width) {
   const browser = await chromium.launch({ channel: "chrome" });
   try {
     for (const width of [390, 1366]) await checkRefresh(browser, origin, width);
-    for (const [width, colorScheme] of [[320, "light"], [390, "dark"], [768, "light"],
-      [769, "light"], [992, "light"], [993, "light"], [1024, "dark"], [1088, "light"],
-      [1089, "light"], [1280, "light"], [1366, "light"], [1440, "light"]]) {
+    for (const [width, colorScheme] of [[320, "light"], [390, "dark"], [639, "light"], [640, "light"],
+      [767, "light"], [768, "light"], [992, "light"], [993, "light"], [1023, "dark"],
+      [1024, "light"], [1150, "light"], [1200, "dark"], [1201, "light"], [1279, "light"],
+      [1280, "light"], [1366, "light"], [1440, "light"], [1920, "light"]]) {
       const page = await browser.newPage({ viewport: { width, height: 800 }, colorScheme });
       page.setDefaultTimeout(10000);
       const errors = [];

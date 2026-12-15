@@ -1,62 +1,53 @@
-name: Responsive layout comparison
+name: Review responsive layout
 on:
   push:
     branches: [design/layout-checks]
-permissions: {}
+permissions:
+  contents: read
 jobs:
-  measure:
+  preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 5
     steps:
-      - name: Compare public page layouts
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Hugo and browser test dependencies
+        env:
+          HUGO_VERSION: '0.154.5'
+          HUGO_SHA256: 99b2f2f3db3e65bbbdb5840bc5158e271975b17d152904bb750ebae3c2a2aecc
         run: |
-          npm install --ignore-scripts --no-audit --no-fund --no-save playwright-core@1.64.1
+          set -euo pipefail
+          archive="$RUNNER_TEMP/hugo.tar.gz"
+          curl -fsSL --retry 3 "https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/hugo_${HUGO_VERSION}_linux-amd64.tar.gz" -o "$archive"
+          echo "$HUGO_SHA256  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" hugo
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Review desktop and mobile layouts
+        run: |
+          hugo --minify --panicOnWarning
+          python3 -m http.server 1313 --directory public --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:1313/ -o /dev/null
           node <<'JS'
-          const {chromium} = require("playwright-core");
-          (async () => {
-            const browser = await chromium.launch({channel:"chrome"});
+          const {chromium}=require("playwright-core");
+          (async()=>{
+            const browser=await chromium.launch({channel:'chrome'});
             try {
-              for (const url of ["https://yasno.live/kid"]) {
-                const page=await browser.newPage({viewport:{width:1440,height:960}});
-                await page.route("**/*",route=>{
-                  const u=new URL(route.request().url());
-                  if(!/(^|\.)(yasno\.live|practica\.expert)$/.test(u.hostname) && u.protocol!=="data:")return route.abort();
-                  return route.continue();
-                });
-                try {
-                  const res=await page.goto(url,{waitUntil:"domcontentloaded",timeout:35000});
-                  console.log("Site",url,res.status());
-                  await page.waitForTimeout(3000);
-                  for(const width of [1440,390,1280,1201,1200,1150,1140,1089,1024,1000,993,992,820,768,767,720,640,640,601,575,480,320]){
-                    await page.setViewportSize({width,height:900});
-                    await page.waitForTimeout(420);
-                    const result=await page.evaluate(async () => {
-                      await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,2000))]);
-                      function shape(el){
-                        const {x,y,width,height}=el.getBoundingClientRect();
-                        const css=getComputedStyle(el);
-                        const dims=[x,y,width,height].map(Math.round);
-                        const props=['fontSize','lineHeight','borderRadius','rowGap','columnGap','maxWidth','paddingLeft','paddingTop','textAlign','backgroundColor','boxShadow','color','overflow'];
-                        const styles=Object.fromEntries(props.map(k=>[k,css[k]]).filter(([k,v])=>!["none","normal","0px","start","rgba(0, 0, 0, 0)"].includes(v)));
-                        return [el.nodeName,dims,styles];
-                      }
-                      const all=[...document.querySelectorAll("body *")].filter(el=>el.getBoundingClientRect().width>0&&el.getBoundingClientRect().height>0);
-                      const heads=all.filter(el=>/^H[12]$/.test(el.nodeName));
-                      const top=all.filter(el=>!el.closest('header') && !el.querySelector('header') && ["H1","H2","H3","UL","SECTION","LI","A","P","BUTTON","IMG","SUMMARY","INPUT","PICTURE"].includes(el.nodeName)).map(shape);
-                      const hero=heads[0].closest('section');
-                      const band=hero?.nextElementSibling;
-                      const first=all.find(el=>el.nodeName==="LI"&&el.getBoundingClientRect().y>hero?.getBoundingClientRect().bottom+100);
-                      const header=document.querySelector('header');
-                      const m=el=>el?shape(el)[1]:[];
-                      const logo=header?.querySelector('img')
-                      return {top,base:[m(header),m(logo),m(heads[0]),m(hero),m(band),m(first),m(first?.parentNode),m(heads[2])]};
-                    });
-                    console.log("Measures",width,JSON.stringify(result.base));
-                    if(width===1440||width===390) result.top.forEach(el=>console.log("Element",width,JSON.stringify(el)));
-                  }
-                }catch(e){console.log("Issue",e.message.slice(0,180))}
+              for(const [width,height,scale] of [[1440,940,.75],[390,950,1],[1440,900,.50],[768,880,.7]]){
+                const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:scale});
+                await page.goto("http://127.0.0.1:1313/");
+                await page.evaluate(()=>document.fonts.ready);
+                const image=(await page.screenshot({fullPage:scale===.50,type:"jpeg",quality:68})).toString("base64");
+                const key=width+"-"+scale;
+                for(let i=0;i<image.length;i+=3200)console.log("Shot",key,image.slice(i,i+3200));
                 await page.close();
               }
-            }finally{await browser.close()}
+            } finally {await browser.close()}
           })();
           JS
+      - run: npm test
