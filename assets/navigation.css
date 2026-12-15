@@ -106,7 +106,7 @@
   .menu-toggle span::after { margin-block-start: 4px; }
   [aria-expanded="true"] span::before { transform: translateY(3px) rotate(45deg); }
   [aria-expanded="true"] span::after { transform: translateY(-3px) rotate(-45deg); }
-  .enhanced [aria-expanded="false"] + nav { display: none; }
+  .enhanced [aria-expanded="false"] + #sections { display: none; }
   .enhanced #sections {
     position: absolute;
     inset: 100% 0 auto;
