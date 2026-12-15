@@ -121,11 +121,15 @@ async function checkNavigation(page, width) {
   assert.equal(new URL(page.url()).hash, "#product");
 }
 
-async function checkLanding(page, width) {
+async function checkLanding(page, width, colorScheme) {
+  const background = colorScheme === "dark" ? "rgb(34, 34, 32)" : "rgb(255, 255, 255)";
   const layout = await page.evaluate(() => {
     const columns = selector => getComputedStyle(document.querySelector(selector))
       .gridTemplateColumns.split(" ").length;
     return {
+      surfaces: ["body", ".site-head", "#contact .paper"].map(
+        selector => getComputedStyle(document.querySelector(selector)).backgroundColor
+      ),
       sections: document.querySelectorAll("main section").length,
       topics: columns(".topics"),
       steps: columns(".steps"),
@@ -137,6 +141,7 @@ async function checkLanding(page, width) {
     };
   });
   assert.deepEqual(layout, {
+    surfaces: [background, background, background],
     sections: 8,
     topics: width <= 608 ? 1 : width <= 1088 ? 2 : 4,
     steps: width <= 608 ? 1 : width <= 1088 ? 2 : 3,
@@ -240,7 +245,7 @@ async function checkLanding(page, width) {
             Math.round(h.offsetHeight / parseFloat(s.lineHeight)) === lines;
         }, path === "/" ? 2 : 1), "Unexpected Sourdine heading at " + width + "px on " + path);
         assert.ok(await page.locator("hgroup p").evaluate(p => getComputedStyle(p).fontFamily.includes("ALS Story")));
-        if (path === "/") await checkLanding(page, width);
+        if (path === "/") await checkLanding(page, width, colorScheme);
       }
       // Exercise characters and styles not present on the 404 page.
       const faces = await page.evaluate(async () => {

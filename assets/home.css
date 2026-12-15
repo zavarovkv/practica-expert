@@ -18,14 +18,13 @@
 }
 
 :root, .paper {
-  --beauty-background: #f6f5f1;
+  --beauty-background: #fff;
   --beauty-heading: #111;
   --beauty-text: #3b3a37;
   --beauty-muted: #5c5b57;
   --beauty-link: #111;
   --beauty-hover: #c2371f;
   --beauty-border: #cfcdc6;
-  --beauty-surface: #fff;
   color-scheme: light;
 }
 
