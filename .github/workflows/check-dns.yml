@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  pages: read
 
 jobs:
   verify:
@@ -20,7 +21,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s scripts
-      - name: Check both public nameservers before delegation
+      - name: Verify registry delegation and both authoritative nameservers
         shell: bash
         run: |
           set -euo pipefail
@@ -53,8 +54,23 @@ jobs:
               print
             }' <<<"$result" | sort -u
           }
-          ns=$(lookup "$domain" NS resolver)
-          echo "Delegation: ${ns//$'\n'/ }"
+          # A recursive resolver can cache the old NS even after the registry changes.
+          cached=$(lookup "$domain" NS resolver)
+          echo "Resolver NS: ${cached//$'\n'/ }"
+          ns=
+          for parent in $(dig +short NS expert. | sort); do
+            if ! referral=$(dig "@$parent" +time=3 +tries=1 +norecurse +noall +authority "$domain." NS); then
+              continue
+            fi
+            delegation=$(awk -v d="$domain." 'tolower($1)==d && $4=="NS" {print tolower($5)}' <<<"$referral" | sort -u)
+            [[ -n "$delegation" ]] || continue
+            echo "Registry $parent: ${delegation//$'\n'/ }"
+            if [[ -n "$ns" && "$ns" != "$delegation" ]]; then
+              echo "::warning::Registry nameservers have different answers."
+            fi
+            ns=$delegation
+          done
+          [[ -n "$ns" ]] || { echo "No registry response"; exit 1; }
           for server in ns1.yandexcloud.net ns2.yandexcloud.net; do
             ips=$(lookup "$domain" A "$server")
             alias=$(lookup "www.$domain" CNAME "$server")
@@ -81,4 +97,31 @@ jobs:
               done
               echo "OK $item on both providers"
             done
+          elif [[ "$ns" != $'ns1.yandexcloud.net.\nns2.yandexcloud.net.' ]]; then
+            echo "Unexpected delegation"
+            exit 1
           fi
+
+      - name: Check Pages certificate and public HTTPS
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/pages" --jq '{cname, https_enforced, certificate: .https_certificate.state, domains: .https_certificate.domains}'
+          for host in practica.expert www.practica.expert; do
+            echo "Resolver $host: $(dig +short "$host" A | sort | xargs)"
+            if direct=$(curl --resolve "$host:443:185.199.108.153" --max-time 10 -sS \
+                -o /dev/null -w '%{response_code} %{redirect_url}' "https://$host/"); then
+              echo "Pages TLS $host: $direct"
+            else
+              echo "::notice::Pages TLS is not ready for $host."
+            fi
+            if result=$(curl -fsSL --max-time 15 --proto '=https' --proto-redir '=https' \
+                --max-redirs 3 -o /dev/null -w '%{response_code} %{url_effective}' "https://$host/") \
+                && [[ "$result" == '200 https://practica.expert/' ]]; then
+              echo "HTTPS $host: $result"
+            else
+              echo "::warning::Check DNS propagation and certificate for $host."
+            fi
+          done
