@@ -1,52 +1,9 @@
-# practica.expert
+# [PRACTICA](https://practica.expert/)
 
-Статический сайт на Hugo. Тексты восьми разделов главной страницы находятся в `content/_index.md`, шаблоны в `layouts/`. Список направлений используется и на странице, и в форме. За типографику отвечает Beauty.css с настройками из `assets/fonts.css`. Сетка и цвета главной страницы вынесены в `assets/home.css`. Меню собрано из `layouts/_partials/navigation.html`, `assets/navigation.css` и `assets/navigation.js`. У каждого направления свой якорь из поля `id`. Из меню и с первого экрана он ведёт к примеру задачи. Кнопка выбора темы подставляет её в черновик.
+A Hugo site for corporate training. Edit the homepage in [content/_index.md](content/_index.md).
 
-Форма в `layouts/_partials/request.html` работает локально. Скрипт `assets/request.js` составляет черновик, позволяет вернуться к редактированию и копирует текст по нажатию кнопки. Обязательно только описание задачи. Скрипт не отправляет данные и не записывает их в хранилище браузера.
+Run `hugo server` with Hugo 0.154.5. The first build fetches and verifies the ALS fonts.
 
-## Локальный запуск
+Run `npm ci --ignore-scripts && npm test` with Node.js 20+, Python 3.9+ and Chrome. Keep port 1313 free.
 
-Для воспроизводимой сборки используйте Hugo 0.154.5. Внешние темы и npm не требуются.
-
-```sh
-hugo server
-```
-
-Откройте [localhost:1313](http://localhost:1313/). Для проверки итоговой сборки выполните `hugo --minify --panicOnWarning`. Каталог `public/` создаётся заново при сборке и не входит в исходники.
-
-## Публикация
-
-Сборка [Publish Hugo](https://github.com/zavarovkv/practica-expert/actions/workflows/hugo.yml) проверяет шрифты, вёрстку и форму в Chrome на ширинах от 320 до 1440 пикселей. Публикация запускается из `main`. Для новой публикации без изменения кода выберите **Run workflow** и ветку `main`.
-
-В Yandex Object Storage отправляется тот же артефакт, который прошёл тесты. Скрипт `scripts/publish_site.py` загружает стили, шрифты и скрипты перед HTML, проверяет содержимое каждого объекта и публикует `index.html` последним. Файлы с хешем в имени кешируются на год. Старые версии сохраняются для открытых страниц. Для отката восстановите предыдущую версию исходников в `main` и дождитесь сборки.
-
-Для доступа GitHub Actions обменивает токен OIDC на временный IAM-токен. Федерация ограничена веткой `main` этого репозитория. Сервисному аккаунту нужно одновременно выдать `READ` и `WRITE` в [ACL основного бакета](https://yandex.cloud/ru/docs/storage/security/acl). При попытке выдать только `WRITE` Яндекс возвращает ошибку 501. Политика бакета разрешает сервисному аккаунту `s3:GetObject` и `s3:PutObject` для `practica.expert/*`. Отдельное правило сохраняет права владельца на бакет и его объекты. Посетители могут читать файлы без доступа к списку объектов.
-
-В переменной репозитория `PRACTICA_DEPLOY_SA` хранится идентификатор сервисного аккаунта. Без неё выполняется только предварительная проверка. Переменная `PRACTICA_YC_ACTIVE=true` отключает дальнейшие публикации на GitHub Pages и переключает проверку DNS на Яндекс. До этого момента Pages остаётся резервной площадкой.
-
-На время разработки у главной страницы включён `noindex`. Перед открытием сайта для поисковых систем удалите этот параметр в `content/_index.md` и включите генерацию карты сайта в `hugo.toml`.
-
-## Шрифты и Beauty.css
-
-Hugo объединяет [Beauty.css](https://github.com/zavarovkv/beauty-css/tree/ec32571fedc9e89838c99629c60db93c3ae52223) и `assets/fonts.css` в один файл. Копия `dist/beauty.min.css` с лицензией хранится в `assets/vendor/beauty/`. Обновляйте оба файла вместе, сверяя SHA-256 с `dist/manifest.json` библиотеки. Заголовки H1 и H2 набраны ALS Sourdine Medium, текст — ALS Story Regular, Italic и Bold, цитаты — ALS Mirta Regular, код — OpenMono.
-
-Список файлов и контрольные суммы находятся в `data/fonts.json`. Для первой сборки Hugo загружает пять начертаний ALS с сайта владельца `zavarov.com` и сверяет SHA-256. При ошибке сборка останавливается. Для работы без сети можно положить исходные файлы под `assets/private-fonts/` по путям из списка. Они исключены из Git. Для стабильной первой отрисовки Hugo встраивает Story Regular, Story Bold, Sourdine Medium и Mirta Regular в кешируемый файл стилей. Браузер загружает курсив и OpenMono с домена страницы по мере необходимости. В Chrome проверяются положение текста и кнопок до и после загрузки шрифтов, а также сдвиги при обновлении страницы. Использование ALS для другого сайта требует отдельной проверки условий лицензии.
-
-Обычные Markdown-страницы используют `layouts/page.html`, разделы с дочерними страницами — `layouts/section.html`. Для них сохранена стандартная вёрстка Beauty.css.
-
-## Домен и HTTPS
-
-После однократной настройки GitHub Actions использует три идентификатора ресурсов из переменных репозитория. Помимо `PRACTICA_DEPLOY_SA` нужны `PRACTICA_ZONE_ID` и `PRACTICA_CERT_ID`. Сервисному аккаунту назначаются `dns.editor` на одну публичную зону и `certificate-manager.viewer` на один сертификат. Уровень каталога для этих ролей не требуется. Запись DNS доступна коду с правом OIDC из `main`, поэтому проверяйте изменения в сценариях публикации.
-
-Обычная публикация проверяет домены сертификата, записи DNS, оба адреса по HTTPS и содержимое файлов на хостинге Яндекса. Однократный переход с Pages выполняется через **Publish Hugo → Run workflow → switch_dns**. Только ручной запуск с этим параметром отправляет изменение двух записей. Сценарий останавливается при расхождении старых адресов с известными значениями или при ошибке проверки сайта. После перехода повторный запуск оставляет записи без изменений.
-
-REG.RU остаётся регистратором. Публичная зона обслуживается `ns1.yandexcloud.net` и `ns2.yandexcloud.net`. Целевая конфигурация хостинга в Яндексе описана в таблице.
-
-| Домен | Запись Cloud DNS | Назначение бакета |
-| --- | --- | --- |
-| `practica.expert` | `ANAME practica.expert.website.yandexcloud.net.` | Главная `index.html` и ошибка `404.html` |
-| `www.practica.expert` | `CNAME www.practica.expert.website.yandexcloud.net.` | Переадресация на `https://practica.expert/` |
-
-В обоих бакетах используется управляемый сертификат Yandex Certificate Manager для двух имён. Сохраните обе записи `_acme-challenge` в Cloud DNS для продления сертификата. Старый скрипт `scripts/yandex_dns.py` относится только к GitHub Pages и не применяется к этой конфигурации.
-
-Проверку [Check site DNS and HTTPS](https://github.com/zavarovkv/practica-expert/actions/workflows/check-dns.yml) можно запустить вручную. После перехода она проверяет оба DNS-сервера, оба адреса по HTTP и HTTPS, контрольные суммы файлов и совпадение главной страницы с объектом в бакете.
+[GitHub Actions](https://github.com/zavarovkv/practica-expert/actions/workflows/hugo.yml) tests and publishes `main` to Yandex Object Storage.
