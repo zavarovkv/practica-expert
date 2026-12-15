@@ -71,7 +71,8 @@ jobs:
             fi
             delegation=$(awk -v d="$domain." 'tolower($1)==d && $4=="NS" {print tolower($5)}' <<<"$referral" | sort -u)
             [[ -n "$delegation" ]] || continue
-            echo "Registry $parent: ${delegation//$'\n'/ }"
+            ttl=$(awk -v d="$domain." 'tolower($1)==d && $4=="NS" {print $2; exit}' <<<"$referral")
+            echo "Registry $parent: ${delegation//$'\n'/ } (TTL $ttl)"
             if [[ -n "$ns" && "$ns" != "$delegation" ]]; then
               echo "::warning::Registry nameservers have different answers."
               consistent=false
@@ -127,6 +128,39 @@ jobs:
               echo "Resolver CAA $host: ${caa:-none}"
             done
           fi
+
+      - name: Compare public DNS caches and the HTTP responses seen through normal DNS
+        if: steps.dns.outputs.delegated == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A correct authoritative zone does not invalidate cached delegation or old A records.
+          for resolver in https://dns.google/resolve https://cloudflare-dns.com/dns-query; do
+            for record in practica.expert:NS practica.expert:A practica.expert:AAAA www.practica.expert:A; do
+              if answer=$(curl -fsS --max-time 6 -H 'Accept: application/dns-json' \
+                "$resolver?name=${record%:*}&type=${record#*:}" | jq -ce '{
+                  status: .Status, answers: [.Answer[]? | {data, TTL}]
+                }'); then
+                echo "Public DNS $resolver $record $answer"
+              else
+                echo "::notice::No response from $resolver for $record"
+              fi
+            done
+          done
+          # Check the Pages headers on both names without pinning an IP or following redirects.
+          for host in practica.expert www.practica.expert; do
+            headers="$RUNNER_TEMP/$host.headers"
+            if summary=$(curl -sSI --max-time 10 -o "$headers" \
+              -w '%{remote_ip} HTTP %{response_code} %{redirect_url}' "http://$host/"); then
+              if grep -Eiq '^(server:[[:space:]]*github\.com[[:space:]]*$|x-github-request-id:)' "$headers"; then
+                echo "HTTP HEAD $host: $summary (Pages headers found)"
+              else
+                echo "::warning::HTTP HEAD $host: $summary (Pages headers missing)"
+              fi
+            else
+              echo "::warning::HTTP HEAD failed for $host"
+            fi
+          done
 
       - name: Check Pages and public HTTPS
         shell: bash
