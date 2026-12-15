@@ -1,6 +1,6 @@
 [
   {
-    "family": "ALS Story", "weight": 400, "preload": true,
+    "family": "ALS Story", "weight": 400, "inline": true,
     "source": "private-fonts/als-story/regular.otf",
     "sha256": "6f2b68df7028455f6906a936f0bbd21596b259b7c3bd6b08e6a427ea4aaa30f7"
   },
@@ -10,17 +10,17 @@
     "sha256": "cad9feb522b9a5793aea5f7c5eebadde0e48f055b230bd076c44a1cdb594a616"
   },
   {
-    "family": "ALS Story", "weight": 700,
+    "family": "ALS Story", "weight": 700, "inline": true,
     "source": "private-fonts/als-story/bold.otf",
     "sha256": "70c2326fffb7cd5cb96ce954950a153dd239bd3396f0b5d69227ba5c399ada68"
   },
   {
-    "family": "ALS Sourdine", "weight": 500, "preload": true,
+    "family": "ALS Sourdine", "weight": 500, "inline": true,
     "source": "private-fonts/als-sourdine/medium.otf",
     "sha256": "d887616077a78c0e9b77a6d098f4f11214d0813b7723e2c3fa231b83d251101b"
   },
   {
-    "family": "ALS Mirta", "weight": 400,
+    "family": "ALS Mirta", "weight": 400, "inline": true,
     "source": "private-fonts/als-mirta/regular.otf",
     "sha256": "fadfd386e9592254dbd6be309983b2822bc2f6dbf5f35be1d7a4861d9d572266"
   },

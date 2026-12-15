@@ -9,9 +9,6 @@
     {{ if ne .Kind "404" }}<link rel="canonical" href="{{ .Permalink }}">{{ end }}
     <link rel="icon" href="{{ "mark.svg" | relURL }}" type="image/svg+xml">
     {{ $faces := partialCached "fonts.html" . }}
-    {{ range where $faces "preload" true }}
-      <link rel="preload" href="{{ .url }}" as="font" type="font/otf" crossorigin>
-    {{ end }}
     {{ $beauty := resources.Get "vendor/beauty/beauty.min.css" }}
     {{ $fonts := resources.Get "fonts.css" | resources.ExecuteAsTemplate "faces.css" $faces | minify }}
     {{ with slice $beauty $fonts | resources.Concat "practica.min.css" | fingerprint }}

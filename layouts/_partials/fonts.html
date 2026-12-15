@@ -15,7 +15,12 @@
     {{- $path := replace .source "private-fonts/" "fonts/" -}}
     {{- $font := $file | resources.Copy $path | fingerprint -}}
     {{- $format := cond (eq $ext ".otf") "opentype" "woff2" -}}
-    {{- $faces = $faces | append (merge . (dict "url" $font.RelPermalink "format" $format)) -}}
+    {{- $src := $font.RelPermalink -}}
+    {{- /* Deliver the landing page's proportional faces with the render-blocking CSS. */ -}}
+    {{- if .inline -}}
+      {{- $src = printf "data:font/%s;base64,%s" (strings.TrimPrefix "." $ext) (encoding.Base64Encode $file.Content) -}}
+    {{- end -}}
+    {{- $faces = $faces | append (merge . (dict "url" $src "format" $format)) -}}
   {{- end -}}
 {{- end -}}
 {{- return $faces -}}

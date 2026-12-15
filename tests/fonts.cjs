@@ -2,6 +2,59 @@
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright-core");
 
+async function checkRefresh(browser, origin, width) {
+  const viewport = { width, height: 800 };
+  const page = await browser.newPage({ viewport });
+  await page.addInitScript(() => {
+    window.shiftScore = 0;
+    new PerformanceObserver(list => {
+      for (const entry of list.getEntries()) {
+        if (!entry.hadRecentInput) window.shiftScore += entry.value;
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+    window.measure = () => ["header", "h1 span", ".intro .lead", ".hero .beauty-button"].map(s => {
+      const { x, y, width, height } = document.querySelector(s).getBoundingClientRect();
+      return [x, y, width, height];
+    });
+    function firstFrame() {
+      if (!document.querySelector(".hero .beauty-button") ||
+          [...document.querySelectorAll('link[rel="stylesheet"]')].some(l => !l.sheet)) {
+        return requestAnimationFrame(firstFrame);
+      }
+      window.initialLayout = window.measure();
+    }
+    requestAnimationFrame(firstFrame);
+  });
+  // Hold back external fonts and the deferred menu script on the first visit.
+  await page.route(/\/(fonts\/|home\..*\.js$)/, async route => {
+    await new Promise(resolve => setTimeout(resolve, 350));
+    await route.continue();
+  });
+  let baseline;
+  for (const visit of ["cold", "reload", "cached"]) {
+    if (visit === "cold") await page.goto(origin);
+    else await page.reload();
+    const result = await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+      return { initial: window.initialLayout, final: window.measure(), score: window.shiftScore };
+    });
+    console.log("Refresh", width, visit, "CLS", result.score);
+    assert.ok(result.score < 0.001, "Layout shifted on " + visit);
+    assert.deepEqual(result.initial, result.final, "First frame differs on " + visit);
+    if (baseline) assert.deepEqual(result.final, baseline, "Layout changed on reload");
+    baseline = result.final;
+    if (visit === "cold") await page.unrouteAll({ behavior: "wait" });
+  }
+  await page.close();
+  if (width <= 992) {
+    const noJS = await browser.newPage({ viewport, javaScriptEnabled: false });
+    await noJS.goto(origin);
+    assert.ok(await noJS.locator("#sections").isVisible(), "Links accessible without JS");
+    await noJS.close();
+  }
+}
+
 async function checkNavigation(page, width) {
   const mobile = width <= 992;
   const toggle = page.locator(".menu-toggle");
@@ -147,6 +200,7 @@ async function checkLanding(page, width) {
   const origin = "http://127.0.0.1:1313";
   const browser = await chromium.launch({ channel: "chrome" });
   try {
+    for (const width of [390, 1366]) await checkRefresh(browser, origin, width);
     for (const [width, colorScheme] of [[320, "light"], [390, "dark"], [768, "light"],
       [769, "light"], [992, "light"], [993, "light"], [1024, "dark"], [1088, "light"],
       [1089, "light"], [1280, "light"], [1366, "light"], [1440, "light"]]) {

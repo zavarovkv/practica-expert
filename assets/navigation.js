@@ -34,4 +34,3 @@ document.addEventListener("keydown", event => {
 });
 
 window.matchMedia("(max-width: 62rem)").addEventListener("change", closeMenu);
-header.classList.add("enhanced");

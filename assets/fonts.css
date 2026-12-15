@@ -3,7 +3,7 @@
   font-family: {{ .family | jsonify }};
   font-style: {{ .style | default "normal" }};
   font-weight: {{ .weight }};
-  font-display: swap;
+  font-display: block;
   src: url({{ .url | jsonify }}) format({{ .format | jsonify }});
 }
 {{ end }}

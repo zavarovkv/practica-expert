@@ -84,7 +84,7 @@
   .site-head .bar { gap: .5rem; }
   .site-head .brand { font-size: .95rem; letter-spacing: .1em; }
   .site-head .head-action { padding-inline: .8rem; font-size: .94rem; }
-  .enhanced .menu-toggle {
+  .menu-toggle {
     order: 1;
     display: grid;
     place-items: center;
@@ -106,8 +106,11 @@
   .menu-toggle span::after { margin-block-start: 4px; }
   [aria-expanded="true"] span::before { transform: translateY(3px) rotate(45deg); }
   [aria-expanded="true"] span::after { transform: translateY(-3px) rotate(-45deg); }
-  .enhanced [aria-expanded="false"] + #sections { display: none; }
-  .enhanced #sections {
+  [aria-expanded="false"] + #sections { display: none; }
+  #sections {
+    display: block;
+    order: 2;
+    inline-size: 100%;
     position: absolute;
     inset: 100% 0 auto;
     max-block-size: calc(100dvh - var(--head-height) - 1rem);
@@ -118,8 +121,6 @@
     border-bottom: 1px solid var(--beauty-border);
     box-shadow: 0 1rem 1.25rem #0001;
   }
-  .site-head:not(.enhanced) { position: static; }
-  #sections { order: 2; display: block; inline-size: 100%; }
   #sections > a, #sections summary {
     justify-content: space-between;
     font-size: 1.17rem;
@@ -135,6 +136,20 @@
     box-shadow: none;
     border: 0;
     border-radius: 0;
+  }
+}
+
+/* Keep links accessible without JS, without waiting for deferred JS to set the layout. */
+@media (max-width: 62rem) and (scripting: none) {
+  .site-head { position: static; }
+  .menu-toggle { display: none; }
+  [aria-expanded="false"] + #sections {
+    display: block;
+    position: static;
+    padding: 0;
+    max-block-size: none;
+    border: 0;
+    box-shadow: none;
   }
 }
 
