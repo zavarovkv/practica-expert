@@ -21,6 +21,28 @@ def fqdn(name):
     return name.rstrip(".").lower() + "."
 
 
+def list_records(zone, zone_id):
+    """Read yc's paginated ListRecordSets response, also accepting a flat list."""
+    args = ["list-records", "--id", zone_id]
+    seen = set()
+    while True:
+        page = zone(*args)
+        if isinstance(page, dict):
+            records = page.get("record_sets", page.get("recordSets"))
+            token = page.get("next_page_token") or page.get("nextPageToken")
+        else:
+            records, token = page, None
+        if not isinstance(records, list) or not all(isinstance(r, dict) for r in records):
+            sys.exit("Неизвестный формат ответа yc dns zone list-records. Проверьте зону вручную.")
+        yield from records
+        if not token:
+            return
+        if not isinstance(token, str) or token in seen:
+            sys.exit("Не удалось прочитать все страницы записей Cloud DNS.")
+        seen.add(token)
+        args = ["list-records", "--id", zone_id, "--page-token", token]
+
+
 def missing(records):
     todo = {k: v.copy() for k, v in TARGETS.items()}
     for record in records:
@@ -53,7 +75,7 @@ def main():
     if zones:
         zone_id = zones[0]["id"]
         print("Найдена публичная зона", zone_id)
-        todo = missing(zone("list-records", "--id", zone_id))
+        todo = missing(list_records(zone, zone_id))
     else:
         print("Будет создана платная публичная зона. Тарифы https://yandex.cloud/ru/docs/dns/pricing")
         todo = missing([])
@@ -68,7 +90,7 @@ def main():
         for item in todo:
             subprocess.run(["yc", "dns", "zone", "add-records", "--id", zone_id,
                             "--folder-id", folder, "--record", item], check=True)
-        if missing(zone("list-records", "--id", zone_id)):
+        if missing(list_records(zone, zone_id)):
             sys.exit("Записей пока недостаточно. Не меняйте DNS-серверы у регистратора.")
 
     print("Записи сайта в Cloud DNS проверены. Делегирование в REG.RU не менялось.")
@@ -81,5 +103,7 @@ if __name__ == "__main__":
         main()
     except FileNotFoundError:
         sys.exit("Откройте Yandex Cloud Shell с установленной утилитой yc.")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        sys.exit("Не удалось разобрать ответ yc. Проверьте записи в Cloud DNS до смены серверов.")
     except subprocess.CalledProcessError:
         sys.exit("Ошибка yc. Не переключайте DNS-серверы. После проверки можно повторить запуск.")

@@ -1,0 +1,84 @@
+name: Check Pages DNS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/check-dns.yml
+      - scripts/yandex_dns.py
+      - scripts/test_yandex_dns.py
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts
+      - name: Check both public nameservers before delegation
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          if ! command -v dig >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq dnsutils
+          fi
+          domain=practica.expert
+          lookup() {
+            local name=$1 type=$2 server=$3 result
+            local options=()
+            if [[ "$server" != resolver ]]; then options=("@$server" +norecurse); fi
+            result=$(dig "${options[@]}" +time=4 +tries=2 +noall +comments +answer "$name." "$type") || {
+              echo "DNS lookup failed for $server $name $type" >&2
+              return 1
+            }
+            grep -Eq 'status: (NOERROR|NXDOMAIN),' <<<"$result" || {
+              echo "DNS error for $server $name $type" >&2
+              return 1
+            }
+            if [[ "$server" != resolver ]]; then
+              grep -Eq 'flags: [^;]*\baa\b' <<<"$result" || {
+                echo "No authoritative answer from $server for $name $type" >&2
+                return 1
+              }
+            fi
+            awk -v owner="$name." -v type="$type" 'tolower($1)==owner && $4==type {
+              for (i=0; i<4; i++) sub(/^[^[:space:]]+[[:space:]]+/, "")
+              print
+            }' <<<"$result" | sort -u
+          }
+          ns=$(lookup "$domain" NS resolver)
+          echo "Delegation: ${ns//$'\n'/ }"
+          for server in ns1.yandexcloud.net ns2.yandexcloud.net; do
+            ips=$(lookup "$domain" A "$server")
+            alias=$(lookup "www.$domain" CNAME "$server")
+            ipv6=$(lookup "$domain" AAAA "$server")
+            [[ "$ips" == "$(printf '%s\n' 185.199.{108..111}.153)" ]]
+            [[ "$alias" == zavarovkv.github.io. ]]
+            if [[ -n "$ipv6" ]] && grep -Evq '^2606:50c0:800[0-3]::153$' <<<"$ipv6"; then
+              echo "Unexpected IPv6 address on $server"
+              exit 1
+            fi
+            echo "OK $server: GitHub Pages A and www CNAME"
+          done
+          if [[ "$ns" == $'ns1.reg.ru.\nns2.reg.ru.' ]]; then
+            ds=$(lookup "$domain" DS resolver)
+            [[ -z "$ds" ]] || { echo "Check DNSSEC before switching"; exit 1; }
+            for item in "$domain MX" "$domain TXT" "$domain CAA" "_dmarc.$domain TXT"; do
+              read -r name type <<<"$item"
+              before=$(lookup "$name" "$type" ns1.reg.ru)
+              second=$(lookup "$name" "$type" ns2.reg.ru)
+              [[ "$before" == "$second" ]] || { echo "REG.RU servers disagree for $item"; exit 1; }
+              for server in ns1.yandexcloud.net ns2.yandexcloud.net; do
+                after=$(lookup "$name" "$type" "$server")
+                [[ "$before" == "$after" ]] || { echo "Review $item on $server before switching"; exit 1; }
+              done
+              echo "OK $item on both providers"
+            done
+          fi
