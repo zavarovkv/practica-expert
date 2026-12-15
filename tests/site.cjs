@@ -167,6 +167,7 @@ async function checkNavigation(page, width) {
     });
     await toggle.click();
     await page.waitForFunction(() => document.querySelector("main").inert);
+    assert.equal(await page.evaluate(() => scrollY), y, "Opening the menu changed the scroll position");
     const action = nav.getByRole("link", { name: "Оставить заявку" });
     await action.waitFor({ state: "visible" });
     assert.ok(await action.evaluate(el => !el.classList.contains("beauty-button")));
@@ -182,7 +183,7 @@ async function checkNavigation(page, width) {
     await page.keyboard.press("Escape");
     await nav.waitFor({ state: "hidden" });
     assert.ok(await page.locator("main").evaluate(el => !el.inert));
-    assert.equal(await page.evaluate(() => scrollY), y);
+    assert.equal(await page.evaluate(() => scrollY), y, "Closing the menu changed the scroll position");
     assert.ok(await toggle.evaluate(b => b === document.activeElement));
   }
   for (const hash of targets) {
@@ -211,6 +212,8 @@ async function checkNavigation(page, width) {
   await page.locator(".hero .beauty-button").click();
   assert.equal(new URL(page.url()).hash, "");
   assert.ok(await page.locator("#contact").evaluate(el => el === document.activeElement));
+  await page.locator('footer a[href="#top"]').click();
+  assert.equal(await page.evaluate(() => scrollY), 0);
 }
 
 async function checkButtonLabels(page) {

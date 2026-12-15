@@ -1,6 +1,8 @@
-:root {
-  --head-height: 5rem;
-  scroll-padding-block-start: calc(var(--head-height) + .75rem);
+:root { --head-height: 5rem; }
+
+/* Keep content clear of the sticky header without scrolling its own controls. */
+main, main :is([id], a, button, summary) {
+  scroll-margin-block-start: calc(var(--head-height) + .75rem);
 }
 
 .skip {
