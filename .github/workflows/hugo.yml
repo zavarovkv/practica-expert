@@ -2,11 +2,19 @@ name: Publish Hugo
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - README.md
+      - .github/workflows/check-dns.yml
+      - scripts/*yandex_dns.py
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: hugo-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -59,9 +67,6 @@ jobs:
     permissions:
       pages: write
       id-token: write
-    concurrency:
-      group: hugo-publish
-      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

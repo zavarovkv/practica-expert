@@ -28,6 +28,8 @@ Hugo собирает в один файл [Beauty.css](https://github.com/zavar
 
 ## Подключение домена через Яндекс Облако
 
+[Check Pages DNS](https://github.com/zavarovkv/practica-expert/actions/workflows/check-dns.yml) при изменении скриптов проверяет зону до переключения. Для проверки действующего сайта запустите **Run workflow** с включенным `require_live`. Успешный результат требует делегирования Яндексу, действительного HTTPS для обоих имен и перехода с www на основной адрес. Анализ DNS не меняет записи и не запускает публикацию.
+
 1. Выберите нужный каталог в [Yandex Cloud Shell](https://yandex.cloud/ru/docs/console/quickstart/cloud-shell). Из корня репозитория запустите `python3 scripts/yandex_dns.py`. Скрипт проверит зону, покажет план и запросит подтверждение перед добавлением записей. Новая публичная зона и запросы [тарифицируются](https://yandex.cloud/ru/docs/dns/pricing).
 2. Сравните записи с текущей зоной REG.RU. Сохраните MX, TXT, CAA, записи поддоменов и другие используемые записи. Если включён DNSSEC, сначала согласуйте смену ключей и DS с провайдерами. Скрипт настраивает только адреса сайта.
 3. Проверьте ответы обоих серверов Яндекса до [смены DNS-серверов в REG.RU](https://help.reg.ru/support/dns-servery-i-nastroyka-zony/rabota-s-dns-serverami/kak-propisat-dns-dlya-domena-v-lichnom-kabinete-reg-ru).

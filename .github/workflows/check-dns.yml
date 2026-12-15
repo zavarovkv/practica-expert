@@ -1,6 +1,11 @@
 name: Check Pages DNS
 on:
   workflow_dispatch:
+    inputs:
+      require_live:
+        description: Require delegation, public HTTPS and redirect from www
+        type: boolean
+        default: true
   push:
     branches: [main]
     paths:
@@ -22,6 +27,7 @@ jobs:
           persist-credentials: false
       - run: python3 -m unittest discover -s scripts
       - name: Verify registry delegation and both authoritative nameservers
+        id: dns
         shell: bash
         run: |
           set -euo pipefail
@@ -58,6 +64,7 @@ jobs:
           cached=$(lookup "$domain" NS resolver)
           echo "Resolver NS: ${cached//$'\n'/ }"
           ns=
+          consistent=true
           for parent in $(dig +short NS expert. | sort); do
             if ! referral=$(dig "@$parent" +time=3 +tries=1 +norecurse +noall +authority "$domain." NS); then
               continue
@@ -67,10 +74,20 @@ jobs:
             echo "Registry $parent: ${delegation//$'\n'/ }"
             if [[ -n "$ns" && "$ns" != "$delegation" ]]; then
               echo "::warning::Registry nameservers have different answers."
+              consistent=false
             fi
             ns=$delegation
           done
           [[ -n "$ns" ]] || { echo "No registry response"; exit 1; }
+          if [[ "$consistent" == true && "$ns" == $'ns1.yandexcloud.net.\nns2.yandexcloud.net.' ]]; then
+            echo "delegated=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "delegated=false" >> "$GITHUB_OUTPUT"
+            # Registration data can change before the parent zone is updated.
+            curl -fsS --max-time 10 "https://rdap.identitydigital.services/rdap/domain/$domain" |
+              jq -r '"RDAP nameservers: " + ([.nameservers[].ldhName | ascii_downcase] | sort | join(" "))' ||
+              echo "::notice::Registry RDAP unavailable."
+          fi
           for server in ns1.yandexcloud.net ns2.yandexcloud.net; do
             ips=$(lookup "$domain" A "$server")
             alias=$(lookup "www.$domain" CNAME "$server")
@@ -102,13 +119,27 @@ jobs:
             exit 1
           fi
 
-      - name: Check Pages certificate and public HTTPS
+      - name: Check Pages and public HTTPS
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          DELEGATED: ${{ steps.dns.outputs.delegated }}
+          REQUIRE_LIVE: ${{ inputs.require_live }}
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/pages" --jq '{cname, https_enforced, certificate: .https_certificate.state, domains: .https_certificate.domains}'
+          info=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '{cname, https_enforced, certificate: .https_certificate.state, domains: .https_certificate.domains}')
+          echo "$info"
+          jq -e '.cname == "practica.expert"' <<<"$info" >/dev/null
+          # Check the Pages origin separately from recursive DNS during migration.
+          if code=$(curl -sS --max-time 10 --resolve practica.expert:80:185.199.108.153 \
+                -o "$RUNNER_TEMP/home.html" -w '%{response_code}' http://practica.expert/); then
+            echo "Pages HTTP status: $code"
+            if [[ "$code" == 200 ]] && grep -q '/fonts/als-story/' "$RUNNER_TEMP/home.html"; then
+              echo "Pages homepage references ALS Story"
+            fi
+          fi
+          echo "Yandex zone verified. Delegated at registry: $DELEGATED." >> "$GITHUB_STEP_SUMMARY"
+          live=$DELEGATED
           for host in practica.expert www.practica.expert; do
             echo "Resolver $host: $(dig +short "$host" A | sort | xargs)"
             if direct=$(curl --resolve "$host:443:185.199.108.153" --max-time 10 -sS \
@@ -121,7 +152,18 @@ jobs:
                 --max-redirs 3 -o /dev/null -w '%{response_code} %{url_effective}' "https://$host/") \
                 && [[ "$result" == '200 https://practica.expert/' ]]; then
               echo "HTTPS $host: $result"
+              echo "- HTTPS $host → $result" >> "$GITHUB_STEP_SUMMARY"
             else
               echo "::warning::Check DNS propagation and certificate for $host."
+              echo "- HTTPS $host failed" >> "$GITHUB_STEP_SUMMARY"
+              live=false
             fi
           done
+          if [[ "$live" != true ]]; then
+            echo "Site not ready. Check delegation and TLS." >> "$GITHUB_STEP_SUMMARY"
+            if [[ "$REQUIRE_LIVE" == true ]]; then
+              echo "::error::Public site check failed."
+              exit 1
+            fi
+            echo "::warning::DNS preflight only. Public site is not ready."
+          fi
