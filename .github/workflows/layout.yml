@@ -1,0 +1,60 @@
+name: Responsive layout comparison
+on:
+  push:
+    branches: [design/layout-checks]
+permissions: {}
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Compare public page layouts
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --no-save playwright-core@1.64.1
+          node <<'JS'
+          const {chromium} = require("playwright-core");
+          (async () => {
+            const browser = await chromium.launch({channel:"chrome"});
+            try {
+              for (const url of ["https://yasno.live/kid","https://practica.expert/"]) {
+                const page=await browser.newPage({viewport:{width:1440,height:960}});
+                await page.route("**/*",route=>{
+                  const u=new URL(route.request().url());
+                  if(!/(^|\.)(yasno\.live|practica\.expert)$/.test(u.hostname) && u.protocol!=="data:")return route.abort();
+                  return route.continue();
+                });
+                try {
+                  const res=await page.goto(url,{waitUntil:"domcontentloaded",timeout:35000});
+                  console.log("Site",url,res.status());
+                  await page.waitForTimeout(3000);
+                  for(const width of [1440,390,1920,1280,1200,1100,1024,992,900,768,600,480,375,320]){
+                    await page.setViewportSize({width,height:900});
+                    await page.waitForTimeout(420);
+                    const result=await page.evaluate(async () => {
+                      await document.fonts.ready;
+                      function shape(el){
+                        const {x,y,width,height}=el.getBoundingClientRect();
+                        const css=getComputedStyle(el);
+                        const dims=[x,y,width,height].map(Math.round);
+                        const props=['fontSize','lineHeight','borderRadius','rowGap','columnGap','maxWidth','paddingLeft','paddingTop','textAlign','backgroundColor'];
+                        const styles=Object.fromEntries(props.map(k=>[k,css[k]]).filter(([k,v])=>!["none","normal","0px","start","rgba(0, 0, 0, 0)"].includes(v)));
+                        return [el.nodeName,dims,styles];
+                      }
+                      const all=[...document.querySelectorAll("body *")].filter(el=>el.getBoundingClientRect().width>0&&el.getBoundingClientRect().height>0);
+                      const heads=all.filter(el=>/^H[12]$/.test(el.nodeName));
+                      const top=all.filter(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.top<2350&&(r.width>innerWidth*.45||r.height>145||["IMG","PICTURE","BUTTON","H1","H2"].includes(el.nodeName))});
+                      const widths=[...new Set(all.filter(el=>{const r=el.getBoundingClientRect();return Math.abs(r.x*2+r.width-innerWidth)<2&&r.width>innerWidth*.4&&r.height>32}).map(el=>Math.round(el.getBoundingClientRect().width)))].sort((a,b)=>b-a).slice(0,9);
+                      return {widths,heads:heads.slice(0,10).map(shape),top:[...new Set(top.map(el=>JSON.stringify(shape(el))))].slice(0,95)};
+                    });
+                    console.log("Widths",width,JSON.stringify(result.widths),JSON.stringify(result.heads.slice(0,2)));
+                    if([390,1440].includes(width)){
+                      result.heads.forEach(el=>console.log("Heading",width,JSON.stringify(el)));
+                      result.top.forEach(el=>console.log("Box",width,el));
+                    }
+                  }
+                }catch(e){console.log("Issue",e.message.slice(0,180))}
+                await page.close();
+              }
+            }finally{await browser.close()}
+          })();
+          JS
