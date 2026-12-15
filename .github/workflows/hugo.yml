@@ -8,6 +8,11 @@ on:
       - scripts/*yandex_dns.py
   pull_request:
   workflow_dispatch:
+    inputs:
+      switch_dns:
+        description: Switch the two GitHub Pages records to Yandex after validating HTTPS
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,6 +30,8 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Test release and DNS guards
+        run: python3 -B -m unittest discover -s scripts
       - name: Build and verify the site
         env:
           HUGO_VERSION: '0.154.5'
@@ -104,3 +111,11 @@ jobs:
           mkdir "$RUNNER_TEMP/site"
           tar -xf "$RUNNER_TEMP/release/artifact.tar" -C "$RUNNER_TEMP/site"
           python3 scripts/publish_site.py "$RUNNER_TEMP/site"
+      - name: Check Cloud DNS and Certificate Manager
+        if: vars.PRACTICA_ZONE_ID != ''
+        env:
+          SERVICE_ACCOUNT: ${{ vars.PRACTICA_DEPLOY_SA }}
+          ZONE_ID: ${{ vars.PRACTICA_ZONE_ID }}
+          CERT_ID: ${{ vars.PRACTICA_CERT_ID }}
+          SWITCH_DNS: ${{ github.event_name == 'workflow_dispatch' && inputs.switch_dns }}
+        run: python3 scripts/site_cloud.py "$RUNNER_TEMP/site"
