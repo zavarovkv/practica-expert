@@ -12,7 +12,10 @@ const { chromium } = require("playwright-core");
       page.on("request", r => {
         if (new URL(r.url()).origin !== origin) errors.push(r.url());
       });
-      page.on("response", r => { if (!r.ok()) errors.push(r.status() + " " + r.url()); });
+      page.on("response", r => {
+        // Chrome may revalidate the cached CSS and fonts on the second page.
+        if (!r.ok() && r.status() !== 304) errors.push(r.status() + " " + r.url());
+      });
       page.on("requestfailed", r => errors.push(r.url()));
       for (const path of ["/", "/404.html"]) {
         await page.goto(origin + path);
