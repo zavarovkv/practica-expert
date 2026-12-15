@@ -92,6 +92,8 @@ jobs:
             ips=$(lookup "$domain" A "$server")
             alias=$(lookup "www.$domain" CNAME "$server")
             ipv6=$(lookup "$domain" AAAA "$server")
+            caa=$(lookup "$domain" CAA "$server")
+            echo "CAA $server $domain: ${caa:-none}"
             [[ "$ips" == "$(printf '%s\n' 185.199.{108..111}.153)" ]]
             [[ "$alias" == zavarovkv.github.io. ]]
             if [[ -n "$ipv6" ]] && grep -Evq '^2606:50c0:800[0-3]::153$' <<<"$ipv6"; then
@@ -117,6 +119,13 @@ jobs:
           elif [[ "$ns" != $'ns1.yandexcloud.net.\nns2.yandexcloud.net.' ]]; then
             echo "Unexpected delegation"
             exit 1
+          else
+            ds=$(lookup "$domain" DS resolver)
+            echo "Resolver DS: ${ds:-none}"
+            for host in "$domain" expert zavarovkv.github.io github.io io; do
+              caa=$(lookup "$host" CAA resolver) || caa="lookup failed"
+              echo "Resolver CAA $host: ${caa:-none}"
+            done
           fi
 
       - name: Check Pages and public HTTPS
@@ -127,7 +136,7 @@ jobs:
           REQUIRE_LIVE: ${{ inputs.require_live }}
         run: |
           set -euo pipefail
-          info=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '{cname, https_enforced, certificate: .https_certificate.state, domains: .https_certificate.domains}')
+          info=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '{cname, https_enforced, certificate: .https_certificate.state, description: .https_certificate.description, domains: .https_certificate.domains}')
           echo "$info"
           jq -e '.cname == "practica.expert"' <<<"$info" >/dev/null
           # Check the Pages origin separately from recursive DNS during migration.
