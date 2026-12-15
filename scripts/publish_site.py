@@ -9,6 +9,7 @@ import re
 import sys
 import time
 from urllib import error, parse, request
+from xml.etree import ElementTree
 
 BUCKET = "practica.expert"
 AUDIENCE = "https://practica.expert/github-actions"
@@ -18,6 +19,16 @@ STORAGE = "https://storage.yandexcloud.net/" + BUCKET + "/"
 class NoRedirect(request.HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
+
+
+def storage_error(response):
+    # Include the S3 error code and request ID, never credentials or raw response bodies.
+    try:
+        root = ElementTree.fromstring(response.read(8192))
+    except ElementTree.ParseError:
+        return ""
+    fields = [root.findtext(key, "") for key in ("Code", "Message", "RequestId")]
+    return " ".join(re.sub(r"[A-Za-z0-9._~-]{50,}", "[redacted]", s)[:175] for s in fields)
 
 
 def send(url, *, token=None, data=None, method=None, headers=None):
@@ -30,7 +41,8 @@ def send(url, *, token=None, data=None, method=None, headers=None):
                 return reply.read()
         except error.HTTPError as ex:
             if ex.code not in (429, 500, 502, 503, 504) or n == 3:
-                raise RuntimeError(f"{req.host} returned HTTP {ex.code}") from None
+                reason = storage_error(ex) if url.startswith(STORAGE) else ""
+                raise RuntimeError(f"{req.get_method()} {req.host} returned HTTP {ex.code} {reason}") from None
         except (error.URLError, TimeoutError):
             if n == 3:
                 raise RuntimeError(f"{req.host} unreachable") from None
