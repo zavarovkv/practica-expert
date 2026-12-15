@@ -15,7 +15,7 @@ async function checkRefresh(browser, origin, width) {
         window.shiftSources.push(...entry.sources.map(s => s.node?.className || s.node?.nodeName));
       }
     }).observe({ type: "layout-shift", buffered: true });
-    window.measure = () => ["header", "h1 span", ".intro .lead", ".hero .beauty-button"].map(s => {
+    window.measure = () => ["header", ".slogan span", "h1", ".hero .beauty-button"].map(s => {
       const { x, y, width, height } = document.querySelector(s).getBoundingClientRect();
       return [x, y, width, height];
     });
@@ -62,6 +62,7 @@ async function checkRefresh(browser, origin, width) {
     assert.ok(await noJS.locator("#sections").isVisible(), "Links accessible without JS");
     assert.ok(await noJS.locator('#sections a[href="#contact"]').isVisible());
     assert.ok(await noJS.locator("#brief-fallback").isVisible());
+    await checkSearchMetadata(noJS, origin);
     await noJS.close();
 
     // A blocked bundle differs from a browser with scripting disabled.
@@ -75,6 +76,48 @@ async function checkRefresh(browser, origin, width) {
     assert.ok(await blocked.locator("#brief-fallback").isVisible());
     await blocked.close();
   }
+}
+
+// Search engines and link previews must receive complete HTML without running the site script.
+async function checkSearchMetadata(page, origin) {
+  const home = "https://practica.expert/";
+  const meta = name => page.locator(`meta:is([name="${name}"],[property="${name}"])`).getAttribute("content");
+  assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), home);
+  assert.doesNotMatch(await meta("robots"), /noindex|none/i);
+  assert.match(await page.title(), /Корпоративное обучение.*Practica/);
+  assert.match(await page.locator("h1").innerText(), /Тренинги для\s+команд\s+на\s+1–3 дня/);
+  assert.ok(await page.locator(".workshop").getAttribute("alt"));
+  assert.equal(await meta("og:url"), home);
+  assert.equal(await meta("og:title"), await page.title());
+  assert.equal(await meta("og:description"), await meta("description"));
+  const card = new URL(await meta("og:image"));
+  assert.equal(card.origin, new URL(home).origin);
+  const preview = await page.request.get(origin + card.pathname);
+  assert.equal(preview.status(), 200);
+  assert.equal(preview.headers()["content-type"], "image/jpeg");
+
+  const data = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
+  assert.equal(data["@context"], "https://schema.org");
+  const node = type => data["@graph"].find(item => item["@type"] === type);
+  assert.equal(node("WebSite").url, home);
+  assert.equal(node("WebSite").name, await meta("og:site_name"));
+  assert.equal(node("WebPage").mainEntity["@type"], "Service");
+  assert.equal(node("WebPage").mainEntity.provider["@id"], node("Organization")["@id"]);
+  assert.equal(node("WebPage").description, await meta("description"));
+
+  const robots = await (await page.request.get(origin + "/robots.txt")).text();
+  assert.ok(robots.includes("Sitemap: " + home + "sitemap.xml"));
+  assert.doesNotMatch(robots, /^Disallow:\s*\/\s*$/im);
+  const xml = await (await page.request.get(origin + "/sitemap.xml")).text();
+  const urls = await page.evaluate(source => {
+    const doc = new DOMParser().parseFromString(source, "application/xml");
+    return Array.from(doc.querySelectorAll("url > loc"), loc => loc.textContent);
+  }, xml);
+  assert.ok(urls.includes(home));
+  assert.ok(urls.every(url => url.startsWith(home) && !url.includes("404.html")));
+  await page.goto(origin + "/404.html");
+  assert.equal(await meta("robots"), "noindex");
+  assert.equal(await page.locator('link[rel="canonical"]').count(), 0);
 }
 
 async function checkShortMenu(browser, origin) {
@@ -278,7 +321,7 @@ async function checkLanding(page, width, colorScheme) {
         !el.labels.length).map(el => el.id),
       brokenLinks: Array.from(document.links, a => a.hash).filter(hash =>
         !document.getElementById(hash.slice(1))),
-      overflow: Array.from(document.querySelectorAll("h1, h2, h3, p, li, form, .bar"))
+      overflow: Array.from(document.querySelectorAll("h1, h2, h3, p, li, form, .bar, .slogan"))
         .filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.tagName + "#" + el.id)
     };
   });
@@ -310,8 +353,8 @@ async function checkLanding(page, width, colorScheme) {
     return [...list.querySelectorAll("li")].every(item => item.getBoundingClientRect().left > left);
   })), "Checklist separators should start after the check marks");
   for (const [selectors, family] of [
-    [".brand, h2, h3, .highlight, .formats summary", "Onest"],
-    [".intro p:not(.lead), #sections a, .beauty-button, button, textarea", "Inter"]
+    [".brand, h1, h2, h3, .highlight, .formats summary", "Onest"],
+    [".intro p, #sections a, .beauty-button, button, textarea", "Inter"]
   ]) {
     assert.ok(await page.locator(selectors).evaluateAll((items, expected) =>
       items.every(el => getComputedStyle(el).fontFamily.split(",")[0].trim() === expected),
@@ -435,7 +478,7 @@ async function checkRequest(page, width) {
           return style.getPropertyValue("--beauty-width") && style.maxInlineSize !== "none" &&
             style.textAlign !== "center";
         }), "Use the Beauty.css page layout");
-        assert.ok(await page.locator("h1").evaluate((h, lines) => {
+        assert.ok(await page.locator(path === "/" ? ".slogan" : "h1").evaluate((h, lines) => {
           const s = getComputedStyle(h);
           return s.fontFamily.startsWith("Onest") && s.fontWeight === "600" &&
             Math.round(h.offsetHeight / parseFloat(s.lineHeight)) === lines;

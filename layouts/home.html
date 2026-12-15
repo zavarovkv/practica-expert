@@ -5,14 +5,14 @@
     <section class="hero" aria-labelledby="headline">
       <div class="wrap">
         <div class="intro">
-          <h1 id="headline">{{ .first }}<br>{{ .second }} <span>{{ .accent }}</span></h1>
-          <p class="lead">{{ .lead }} <span class="duration">{{ .duration }}</span></p>
+          <div class="slogan">{{ .first }}<br>{{ .second }} <span>{{ .accent }}</span></div>
+          <h1 class="lead" id="headline">{{ .lead }} <span class="duration">{{ .duration }}</span></h1>
           <p>{{ .text }}</p>
           <a class="beauty-button" href="#contact"><span>{{ $.Params.contact.action }}</span></a>
         </div>
         {{ with resources.Get "workshop.webp" | fingerprint }}
           {{ $small := resources.Get "workshop-small.webp" | fingerprint }}
-          <img class="workshop" alt="" width="{{ .Width }}" height="{{ .Height }}" fetchpriority="high"
+          <img class="workshop" alt="{{ $.Params.hero.imageAlt }}" width="{{ .Width }}" height="{{ .Height }}" fetchpriority="high"
                src="{{ .RelPermalink }}" srcset="{{ $small.RelPermalink }} {{ $small.Width }}w, {{ .RelPermalink }} {{ .Width }}w"
                sizes="(max-width: 767px) 280px, (max-width: 1159px) calc(49vw - 16px), 552px">
         {{ end }}
@@ -70,7 +70,7 @@
     </section>
   {{ end }}
 
-  <section class="band" id="contact" aria-labelledby="contact-title">
+  <section class="band" id="contact" aria-labelledby="contact-title" data-nosnippet>
     <div class="wrap">
       <h2 id="contact-title">{{ .Params.contact.title }}</h2>
       {{ partial "request.html" . }}

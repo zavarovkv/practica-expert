@@ -1,0 +1,11 @@
+{{- /* Compose the 1200 × 630 link preview at build time from the homepage. */ -}}
+{{- $image := resources.Get "workshop.webp" -}}
+{{- $card := $image.Filter
+  (images.Process "resize 560x")
+  (images.Padding 35 36 35 604 "#f0f2f5")
+  (images.Text site.Title (dict "x" 60 "y" 120 "size" 46 "color" "#c2371f"))
+  (images.Text .lead (dict "x" 58 "y" 260 "size" 52 "color" "#141414"))
+  (images.Text .duration (dict "x" 58 "y" 330 "size" 52 "color" "#141414"))
+  (images.Process "jpg q88 #f0f2f5")
+-}}
+{{- return ($card | resources.Copy "practica.jpg" | fingerprint) -}}

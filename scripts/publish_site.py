@@ -11,7 +11,7 @@ from urllib.parse import quote
 from site_cloud import STORAGE, preflight, send
 
 FINGERPRINT = re.compile(r"\.([a-f0-9]{64})\.[^.]+$")
-REQUIRED = {"index.html", "404.html", "mark.svg"}
+REQUIRED = {"index.html", "404.html", "mark.svg", "robots.txt", "sitemap.xml"}
 IMMUTABLE = "public, max-age=31536000, immutable"
 
 

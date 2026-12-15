@@ -1,7 +1,8 @@
 baseURL = 'https://practica.expert/'
-title = 'practica.expert'
+title = 'Practica'
 defaultContentLanguage = 'ru'
-disableKinds = ['taxonomy', 'term', 'RSS', 'sitemap']
+disableKinds = ['taxonomy', 'term', 'RSS']
+enableRobotsTXT = true
 
 [build]
   # Writing jsconfig.json in the watched assets folder can trigger a rebuild loop.

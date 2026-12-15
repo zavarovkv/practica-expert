@@ -142,12 +142,18 @@ button:hover, .beauty-button:hover {
   gap: var(--grid-gap);
   padding-block: 3rem;
 }
-.hero h1 { line-height: 1.04; }
-.hero h1 span { color: var(--beauty-hover); }
+.slogan {
+  color: var(--beauty-heading);
+  font: var(--beauty-h1-font);
+  line-height: 1.04;
+  letter-spacing: var(--beauty-h1-tracking);
+}
+.slogan span { color: var(--beauty-hover); }
 .intro { max-inline-size: 29rem; }
 .intro .lead {
   margin-block: var(--heading-gap) .75rem;
   font-size: clamp(1.375rem, 2.5vw, 1.75rem);
+  hyphens: none;
   text-wrap: wrap;
 }
 .duration { white-space: nowrap; }

@@ -1,0 +1,27 @@
+{{- $name := cond (eq .Kind "404") "Страница не найдена" .Title -}}
+{{- $title := printf "%s — %s" $name site.Title -}}
+<title>{{ $title }}</title>
+{{ with .Description }}<meta name="description" content="{{ . }}">{{ end }}
+{{ if or (eq .Kind "404") .Params.noindex }}
+  <meta name="robots" content="noindex">
+{{ else }}
+  <link rel="canonical" href="{{ .Permalink }}">
+  <meta name="robots" content="max-image-preview:large">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="{{ replace site.Language.LanguageCode "-" "_" }}">
+  <meta property="og:site_name" content="{{ site.Title }}">
+  <meta property="og:url" content="{{ .Permalink }}">
+  <meta property="og:title" content="{{ $title }}">
+  {{ with .Description }}<meta property="og:description" content="{{ . }}">{{ end }}
+  {{ if .IsHome }}
+    {{ $hero := .Params.hero }}
+    {{ $card := partial "share-image.html" $hero }}
+    <meta property="og:image" content="{{ $card.Permalink }}">
+    <meta property="og:image:type" content="{{ $card.MediaType.Type }}">
+    <meta property="og:image:width" content="{{ $card.Width }}">
+    <meta property="og:image:height" content="{{ $card.Height }}">
+    <meta property="og:image:alt" content="{{ site.Title }} — {{ $hero.lead }} {{ $hero.duration }}. {{ $hero.imageAlt }}">
+    <meta name="twitter:card" content="summary_large_image">
+    {{ partial "structured-data.html" . }}
+  {{ end }}
+{{ end }}

@@ -3,10 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    {{ if or .Params.noindex (eq .Kind "404") }}<meta name="robots" content="noindex">{{ end }}
-    <title>{{ site.Title }} — {{ if eq .Kind "404" }}Страница не найдена{{ else }}{{ .Title }}{{ end }}</title>
-    {{ with .Description }}<meta name="description" content="{{ . }}">{{ end }}
-    {{ if ne .Kind "404" }}<link rel="canonical" href="{{ .Permalink }}">{{ end }}
+    {{ partial "seo.html" . }}
     <link rel="icon" href="{{ "mark.svg" | relURL }}" type="image/svg+xml">
     {{ partialCached "assets.html" .IsHome .IsHome }}
   </head>

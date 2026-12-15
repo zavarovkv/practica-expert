@@ -16,6 +16,8 @@ class ReleaseTests(unittest.TestCase):
         self.root = Path(temp.name)
         (self.root / "mark.svg").write_bytes(b"<svg/>")
         (self.root / "404.html").write_bytes(b"404")
+        (self.root / "robots.txt").write_text("User-agent: *\nAllow: /\n")
+        (self.root / "sitemap.xml").write_text("<urlset/>")
         self.css, css_hash = self.asset("css")
         self.js, js_hash = self.asset("js")
         self.home = self.root / "index.html"
@@ -58,6 +60,15 @@ class ReleaseTests(unittest.TestCase):
         self.home.write_text(self.home.read_text().replace("sha256-", "sha512-"))
         with self.assertRaisesRegex(ValueError, "integrity"):
             site.files(self.root)
+
+    def test_missing_crawler_files_block_publication(self):
+        for name in ("robots.txt", "sitemap.xml"):
+            path = self.root / name
+            contents = path.read_bytes()
+            path.unlink()
+            with self.assertRaisesRegex(ValueError, name):
+                site.files(self.root)
+            path.write_bytes(contents)
 
     def test_home_last_after_verified_assets(self):
         stored = {}
