@@ -14,11 +14,17 @@ hugo server
 
 ## Публикация
 
-Исходники хранятся в `main`. GitHub Pages публикует корень ветки `gh-pages`. При изменении `main` GitHub Actions собирает сайт, обновляет эту ветку и запускает публикацию. Проверить результат можно в [Actions](https://github.com/zavarovkv/practica-expert/actions).
-
-Основной адрес — [practica.expert](https://practica.expert/). Файл `static/CNAME` задаёт домен для GitHub Pages. Настройки домена находятся в [Settings → Pages](https://github.com/zavarovkv/practica-expert/settings/pages).
+В [Settings → Pages](https://github.com/zavarovkv/practica-expert/settings/pages) выбраны GitHub Actions и домен `practica.expert`. Workflow [Publish Hugo](https://github.com/zavarovkv/practica-expert/actions/workflows/hugo.yml) проверяет сборку и шрифты в Chrome на ширине 320, 390 и 1280 пикселей. Публикация запускается только из `main`. Готовый каталог `public/` передается в Pages как артефакт. Старая ветка `gh-pages` больше не обновляется.
 
 На время разработки у главной страницы включён `noindex`. Перед открытием сайта для поисковых систем удалите этот параметр в `content/_index.md` и включите генерацию карты сайта в `hugo.toml`.
+
+## Шрифты и Beauty.css
+
+Hugo собирает в один файл [Beauty.css](https://github.com/zavarovkv/beauty-css/tree/ec32571fedc9e89838c99629c60db93c3ae52223), объявления шрифтов из `assets/fonts.css` и настройки сайта из `assets/site.css`. Копия `dist/beauty.min.css` с лицензией хранится в `assets/vendor/beauty/`. Обновляйте оба файла вместе, сверяя SHA-256 с `dist/manifest.json` библиотеки. Заголовки H1 и H2 набраны ALS Sourdine Medium, текст — ALS Story Regular, Italic и Bold, цитаты — ALS Mirta Regular, код — OpenMono.
+
+Список файлов и контрольные суммы находятся в `data/fonts.json`. Для первой сборки Hugo загружает пять начертаний ALS с сайта владельца `zavarov.com` и сверяет SHA-256. При ошибке сборка останавливается. Для работы без сети можно положить исходные файлы под `assets/private-fonts/` по путям из списка. Они исключены из Git. Браузер загружает шрифты с домена самой страницы. На главной предзагружаются только Story Regular и Sourdine Medium. Использование ALS для другого сайта требует отдельной проверки условий лицензии.
+
+Обычные Markdown-страницы используют `layouts/page.html`, разделы с дочерними страницами — `layouts/section.html`. Центрирование заставки применяется только к главной и странице ошибки.
 
 ## Подключение домена через Яндекс Облако
 

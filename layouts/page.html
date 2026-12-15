@@ -1,0 +1,7 @@
+{{ define "main" }}
+  <article>
+    <h1>{{ .Title }}</h1>
+    {{ .Content }}
+  </article>
+  <a href="{{ .Parent.RelPermalink }}">{{ if .Parent.IsHome }}На главную{{ else }}{{ .Parent.Title }}{{ end }}</a>
+{{ end }}

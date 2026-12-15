@@ -2,3 +2,6 @@
 /resources/_gen/
 /.hugo_build.lock
 .DS_Store
+__pycache__/
+/assets/private-fonts/
+*.otf

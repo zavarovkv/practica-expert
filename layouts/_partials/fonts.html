@@ -1,0 +1,21 @@
+{{- /* Resolve once per build. Visitors always get the verified files from this site. */ -}}
+{{- $faces := slice -}}
+{{- range site.Data.fonts -}}
+  {{- $file := resources.Get .source -}}
+  {{- $ext := path.Ext .source -}}
+  {{- if and (not $file) (hasPrefix .source "private-fonts/") -}}
+    {{- $url := printf "https://zavarov.com/%s.%s%s" (strings.TrimSuffix $ext .source) .sha256 $ext -}}
+    {{- $file = resources.GetRemote $url -}}
+  {{- end -}}
+  {{- if not $file -}}
+    {{- errorf "Missing font %s" .source -}}
+  {{- else if ne (crypto.SHA256 $file.Content) .sha256 -}}
+    {{- errorf "Unexpected SHA-256 for %s" .source -}}
+  {{- else -}}
+    {{- $path := replace .source "private-fonts/" "fonts/" -}}
+    {{- $font := $file | resources.Copy $path | fingerprint -}}
+    {{- $format := cond (eq $ext ".otf") "opentype" "woff2" -}}
+    {{- $faces = $faces | append (merge . (dict "url" $font.RelPermalink "format" $format)) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $faces -}}

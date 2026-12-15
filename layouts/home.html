@@ -1,5 +1,7 @@
 {{ define "main" }}
-  <h1>{{ range $i, $part := split site.Title "." }}{{ if $i }}<span>.</span>{{ end }}{{ $part }}{{ end }}</h1>
-  <p>{{ .Title }}</p>
+  <hgroup>
+    <h1>{{ range $i, $part := split site.Title "." }}{{ if $i }}<span>.</span>{{ end }}{{ $part }}{{ end }}</h1>
+    <p>{{ .Title }}</p>
+  </hgroup>
   {{ .Content }}
 {{ end }}
