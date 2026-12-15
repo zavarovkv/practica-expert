@@ -30,12 +30,15 @@ async function checkLanding(page, width) {
   assert.equal(topics.length, 4);
   assert.deepEqual(await page.locator("#topic option").allTextContents().then(o => o.slice(1)), topics);
 
-  const requests = [];
-  const observe = request => requests.push(request.url());
-  page.on("request", observe);
   await page.locator("[data-topic]").last().click();
   assert.equal(new URL(page.url()).hash, "#contact");
   assert.equal(await page.inputValue("#topic"), topics.at(-1));
+  // Chrome can fetch the favicon after the page load and fragment navigation.
+  // Finish those requests before entering any information into the form.
+  await page.waitForLoadState("networkidle");
+  const requests = [];
+  const observe = request => requests.push(request.url());
+  page.on("request", observe);
   await page.fill("#task", "   ");
   await page.click("form button");
   assert.equal(await page.locator("#task").evaluate(t => t.validity.customError), true);
@@ -62,9 +65,13 @@ async function checkLanding(page, width) {
   assert.ok(await page.locator("#draft").evaluate(t => t.selectionStart === 0 && t.selectionEnd === t.value.length));
   await page.click("#edit");
   assert.equal(await page.inputValue("#task"), task);
+  await page.selectOption("#topic", "");
+  await page.fill("#people", "");
+  await page.fill("#person", "");
+  await page.fill("#email", "");
   await page.fill("#task", "Новая задача");
   await page.click("form button");
-  assert.ok((await page.inputValue("#draft")).includes("Новая задача"));
+  assert.equal(await page.inputValue("#draft"), "Заявка на корпоративное обучение\n\nНовая задача");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
   assert.deepEqual(requests, [], "Preparing or copying a brief must not make any requests");
   page.off("request", observe);
