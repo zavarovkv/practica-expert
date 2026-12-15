@@ -1,12 +1,12 @@
 <p id="brief-fallback">Для черновика заявки нужен JavaScript. Можно записать задачу, направление обучения, число участников, сроки и свои контакты в заметках.</p>
-<div id="brief" hidden>
+<div id="brief" class="ym-hide-content ym-disable-clickmap" hidden>
   <p id="brief-hint">{{ .Params.contact.text }}</p>
   <div class="paper">
-    {{/* Only the local script reads these controls. No form data is submitted. */}}
-    <form id="request" autocomplete="off" aria-describedby="brief-hint">
+    {{/* Creating a local draft is not a lead submission. */}}
+    <form id="request" class="ym-disable-submit" autocomplete="off" aria-describedby="brief-hint">
       <div>
         <label for="task">Задача обучения</label>
-        <textarea id="task" rows="3" placeholder="Например, научить команду проверять гипотезы" required></textarea>
+        <textarea id="task" class="ym-disable-keys" rows="3" placeholder="Например, научить команду проверять гипотезы" required></textarea>
       </div>
       <div class="topic-field">
         <label for="topic">Направление обучения</label>
@@ -20,27 +20,27 @@
         <div class="pair">
           <div>
             <label for="people">Количество участников</label>
-            <input id="people" type="number" inputmode="numeric" min="1" step="1">
+            <input id="people" class="ym-disable-keys" type="number" inputmode="numeric" min="1" step="1">
           </div>
           <div>
             <label for="timing">Желаемые сроки</label>
-            <input id="timing" type="text">
+            <input id="timing" class="ym-disable-keys" type="text">
           </div>
           <div>
             <label for="person">Ваше имя</label>
-            <input id="person" type="text">
+            <input id="person" class="ym-disable-keys" type="text">
           </div>
           <div>
             <label for="company">Компания</label>
-            <input id="company" type="text">
+            <input id="company" class="ym-disable-keys" type="text">
           </div>
           <div>
             <label for="role">Должность</label>
-            <input id="role" type="text">
+            <input id="role" class="ym-disable-keys" type="text">
           </div>
           <div>
             <label for="email">Корпоративная почта</label>
-            <input id="email" type="email">
+            <input id="email" class="ym-disable-keys" type="email">
           </div>
         </div>
       </details>
@@ -49,7 +49,7 @@
     <div id="result" hidden>
       <div>
         <label for="draft">Черновик заявки</label>
-        <textarea id="draft" rows="7" readonly></textarea>
+        <textarea id="draft" class="ym-disable-keys" rows="7" readonly></textarea>
       </div>
       <div>
         <div class="actions">

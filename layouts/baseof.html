@@ -14,5 +14,6 @@
       {{ block "main" . }}{{ end }}
     </main>
     {{ block "footer" . }}{{ end }}
+    {{ if ne .Kind "404" }}{{ partialCached "analytics.html" site }}{{ end }}
   </body>
 </html>

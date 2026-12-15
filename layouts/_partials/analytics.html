@@ -1,0 +1,55 @@
+{{- /* Skip Hugo server and builds for other domains. */ -}}
+{{- if and hugo.IsProduction (not hugo.IsServer) (eq site.BaseURL "https://practica.expert/") -}}
+  {{- $ya := site.Params.analytics.yandex -}}
+  {{- $ga := site.Params.analytics.google -}}
+  {{- if and $ya (not (findRE "^[1-9][0-9]*$" (string $ya))) -}}
+    {{- errorf "Invalid Yandex Metrika counter ID" -}}
+  {{- end -}}
+  {{- if and $ga (not (findRE "^G-[A-Z0-9]+$" $ga)) -}}
+    {{- errorf "Invalid GA4 measurement ID" -}}
+  {{- end -}}
+  {{- if or $ya $ga }}
+    <script>
+      (() => {
+        // A production build can also be served by a local preview or a test.
+        if (location.origin !== {{ strings.TrimSuffix "/" site.BaseURL }}) return;
+
+        function load(src) {
+          if (Array.from(document.scripts).some(script => script.src === src)) return;
+          const script = document.createElement("script");
+          script.async = true;
+          script.src = src;
+          document.head.appendChild(script);
+        }
+
+        window.dataLayer = window.dataLayer || [];
+        {{ with $ya }}
+          const counter = {{ int . }};
+          window.ym = window.ym || function () {
+            (window.ym.a = window.ym.a || []).push(arguments);
+          };
+          window.ym.l = Date.now();
+          load("https://mc.yandex.ru/metrika/tag.js?id=" + counter);
+          window.ym(counter, "init", {
+            ssr: true, webvisor: true, clickmap: true, ecommerce: "dataLayer",
+            referrer: document.referrer, url: location.href,
+            accurateTrackBounce: true, trackLinks: true
+          });
+        {{ end }}
+        {{ with $ga }}
+          const measurement = {{ . }};
+          window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+          window.gtag("js", new Date());
+          window.gtag("config", measurement, {
+            allow_google_signals: false,
+            allow_ad_personalization_signals: false
+          });
+          load("https://www.googletagmanager.com/gtag/js?id=" + measurement);
+        {{ end }}
+      })();
+    </script>
+    {{ with $ya }}
+      <noscript><img src="https://mc.yandex.ru/watch/{{ . }}" width="1" height="1" hidden alt=""></noscript>
+    {{ end }}
+  {{- end }}
+{{- end -}}

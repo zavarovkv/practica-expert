@@ -2,6 +2,42 @@
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright-core");
 
+// Exercise the live hostname with local files. Never send test visits to either provider.
+async function checkAnalytics(browser, origin) {
+  const live = "https://practica.expert";
+  const page = await browser.newPage();
+  const requests = [];
+  await page.route("**/*", async route => {
+    const url = new URL(route.request().url());
+    if (url.origin === live) {
+      return route.fulfill({ response: await page.request.get(origin + url.pathname) });
+    }
+    requests.push(url.href);
+    return route.fulfill({ contentType: "application/javascript", body: "" });
+  });
+  await page.goto(live);
+  const { metrika, google } = await page.evaluate(() => ({
+    metrika: window.ym.a.map(call => Array.from(call)),
+    google: window.dataLayer.map(call => Array.from(call))
+  }));
+  assert.equal(metrika.length, 1);
+  const [counter, method, options] = metrika[0];
+  assert.equal(counter, 115108340);
+  assert.equal(method, "init");
+  assert.ok(options.webvisor && options.clickmap && options.accurateTrackBounce && options.trackLinks);
+  assert.equal(options.url, live + "/");
+  const expected = ["https://mc.yandex.ru/metrika/tag.js?id=" + counter];
+  if (google.length) {
+    assert.deepEqual(google.map(call => call[0]), ["js", "config"]);
+    assert.match(google[1][1], /^G-[A-Z0-9]+$/);
+    expected.push("https://www.googletagmanager.com/gtag/js?id=" + google[1][1]);
+  }
+  assert.deepEqual(requests.sort(), expected.sort());
+  assert.equal(await page.locator("#brief.ym-hide-content.ym-disable-clickmap form.ym-disable-submit").count(), 1);
+  assert.equal(await page.locator("#brief :is(input, textarea):not(.ym-disable-keys)").count(), 0);
+  await page.close();
+}
+
 async function checkRefresh(browser, origin, width) {
   const viewport = { width, height: 800 };
   const page = await browser.newPage({ viewport });
@@ -58,7 +94,9 @@ async function checkRefresh(browser, origin, width) {
   await page.close();
   if (width <= 992) {
     const noJS = await browser.newPage({ viewport, javaScriptEnabled: false });
+    await noJS.route("https://mc.yandex.ru/**", route => route.fulfill({ status: 204 }));
     await noJS.goto(origin);
+    assert.equal(await noJS.locator("noscript img").getAttribute("src"), "https://mc.yandex.ru/watch/115108340");
     assert.ok(await noJS.locator("#sections").isVisible(), "Links accessible without JS");
     assert.ok(await noJS.locator('#sections a[href="#contact"]').isVisible());
     assert.ok(await noJS.locator("#brief-fallback").isVisible());
@@ -450,6 +488,7 @@ async function checkRequest(page, width) {
   const origin = "http://127.0.0.1:1313";
   const browser = await chromium.launch({ channel: "chrome" });
   try {
+    await checkAnalytics(browser, origin);
     await checkShortMenu(browser, origin);
     for (const width of [390, 1366]) await checkRefresh(browser, origin, width);
     for (const [width, colorScheme] of [[320, "light"], [347, "light"], [360, "light"], [375, "light"], [390, "dark"],

@@ -4,6 +4,10 @@ defaultContentLanguage = 'ru'
 disableKinds = ['taxonomy', 'term', 'RSS']
 enableRobotsTXT = true
 
+[params.analytics]
+  yandex = 115108340
+  google = '' # GA4 web stream measurement ID (G-…)
+
 [build]
   # Writing jsconfig.json in the watched assets folder can trigger a rebuild loop.
   noJSConfigInAssets = true
