@@ -29,6 +29,10 @@ jobs:
         run: |
           set -euo pipefail
           host=practica.expert
+          if ! command -v dig >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq dnsutils
+          fi
           for ns in ns1.yandexcloud.net ns2.yandexcloud.net; do
             ips=$(dig +time=5 +tries=2 +short "@$ns" "$host." A)
             echo "$ns A: $ips"
@@ -36,6 +40,16 @@ jobs:
             alias=$(dig +time=5 +tries=2 +short "@$ns" "www.$host." CNAME)
             echo "$ns www: $alias"
             [[ "$alias" == "www.$host.website.yandexcloud.net." ]]
+            for name in "$host" "www.$host"; do
+              challenge=$(dig +time=5 +tries=2 +short "@$ns" "_acme-challenge.$name." CNAME)
+              [[ -n "$challenge" ]] || { echo "Missing renewal record for $name at $ns"; exit 1; }
+            done
+          done
+          for name in "$host" "www.$host"; do
+            echo "Certificate for $name"
+            timeout 20 openssl s_client -connect "$name:443" -servername "$name" \
+              -verify_return_error -verify_hostname "$name" </dev/null > "$RUNNER_TEMP/tls"
+            openssl x509 -in "$RUNNER_TEMP/tls" -noout -dates -issuer -ext subjectAltName
           done
           for url in "https://$host/" "http://$host/" "https://www.$host/" "http://www.$host/"; do
             result=$(curl -fsSL --retry 2 --max-time 20 --max-redirs 3 --proto-redir '=https' \
@@ -49,8 +63,12 @@ jobs:
             digest=$(sha256sum "$RUNNER_TEMP/asset" | cut -d' ' -f1)
             [[ "$path" == *".$digest."* ]]
           done
-          curl -fsS "https://storage.yandexcloud.net/$host/index.html" -o "$RUNNER_TEMP/origin"
+          curl -fsS --max-time 20 "https://storage.yandexcloud.net/$host/index.html" -o "$RUNNER_TEMP/origin"
           cmp "$RUNNER_TEMP/origin" "$RUNNER_TEMP/home.html"
+          status=$(curl -sS --max-time 20 -o /dev/null -w '%{response_code}' \
+            "https://storage.yandexcloud.net/$host?list-type=2&max-keys=1")
+          echo "Anonymous bucket listing HTTP $status"
+          [[ "$status" == 403 ]]
 
   verify:
     if: vars.PRACTICA_YC_ACTIVE != 'true'
