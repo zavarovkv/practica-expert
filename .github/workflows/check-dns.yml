@@ -177,9 +177,21 @@ jobs:
           if code=$(curl -sS --max-time 10 --resolve practica.expert:80:185.199.108.153 \
                 -o "$RUNNER_TEMP/home.html" -w '%{response_code}' http://practica.expert/); then
             echo "Pages HTTP status: $code"
-            if [[ "$code" == 200 ]] && grep -q '/fonts/als-story/' "$RUNNER_TEMP/home.html"; then
-              echo "Pages homepage references ALS Story"
+            if [[ "$code" == 200 ]]; then
+              grep -Eo '/(practica|landing)\.min\.[0-9a-f]{64}\.css' "$RUNNER_TEMP/home.html" ||
+                echo "::notice::Expected styles not found on the HTTP origin."
             fi
+          fi
+          # Old zone data may be cached after a nameserver change. Never use these
+          # non-delegated answers to judge the current zone or block HTTPS.
+          if [[ "$DELEGATED" == true ]] && jq -e '.certificate == null' <<<"$info" >/dev/null; then
+            for server in ns1.reg.ru ns2.reg.ru; do
+              for query in "practica.expert NS" "practica.expert A" "www.practica.expert A"; do
+                read -r host type <<<"$query"
+                old=$(dig "@$server" +norecurse +time=3 +tries=1 +noall +answer "$host." "$type") || old=""
+                echo "Previous DNS $server $query: ${old:-no answer}"
+              done
+            done
           fi
           echo "Yandex zone verified. Delegated at registry: $DELEGATED." >> "$GITHUB_STEP_SUMMARY"
           live=$DELEGATED
@@ -190,6 +202,9 @@ jobs:
               echo "Pages TLS $host: $direct"
             else
               echo "::notice::Pages TLS is not ready for $host."
+              timeout 12 openssl s_client -connect 185.199.108.153:443 -servername "$host" </dev/null 2>/dev/null |
+                openssl x509 -noout -subject -issuer -dates -checkhost "$host" ||
+                echo "::notice::Could not inspect the current Pages certificate."
             fi
             if result=$(curl -fsSL --max-time 15 --proto '=https' --proto-redir '=https' \
                 --max-redirs 3 -o /dev/null -w '%{response_code} %{url_effective}' "https://$host/") \
