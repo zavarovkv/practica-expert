@@ -55,6 +55,13 @@ jobs:
               echo "$INDEX_SHA  $RUNNER_TEMP/home.html" | sha256sum --check
             fi
           done
+          # Link previews should see the same page, including on a fresh share URL.
+          for url in "https://$host/" "https://$host/?v=${GITHUB_SHA:0:7}"; do
+            curl -fsS --retry 2 --max-time 20 -A 'TelegramBot (like TwitterBot)' \
+              -o "$RUNNER_TEMP/preview.html" "$url"
+            cmp "$RUNNER_TEMP/preview.html" "$RUNNER_TEMP/home.html"
+            echo "Preview HTML verified for $url"
+          done
           assets=$(grep -Eo '/[a-zA-Z0-9./_-]+\.[0-9a-f]{64}\.(css|js)' "$RUNNER_TEMP/home.html")
           grep -q '\.css$' <<<"$assets"
           grep -q '\.js$' <<<"$assets"

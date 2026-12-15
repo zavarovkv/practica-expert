@@ -127,7 +127,11 @@ async function checkSearchMetadata(page, origin) {
   assert.ok(await page.locator(".workshop").getAttribute("alt"));
   assert.equal(await meta("og:url"), home);
   assert.equal(await meta("og:title"), await page.title());
-  assert.equal(await meta("og:description"), await meta("description"));
+  assert.equal(await meta("og:site_name"), "Practica");
+  const description = await meta("description");
+  assert.match(description, /^Practica\s/);
+  assert.equal(await meta("og:description"), description);
+  assert.doesNotMatch(await page.content(), /\bPRACTICA\b/);
   const card = new URL(await meta("og:image"));
   assert.equal(card.origin, new URL(home).origin);
   const preview = await page.request.get(origin + card.pathname);
@@ -141,7 +145,8 @@ async function checkSearchMetadata(page, origin) {
   assert.equal(node("WebSite").name, await meta("og:site_name"));
   assert.equal(node("WebPage").mainEntity["@type"], "Service");
   assert.equal(node("WebPage").mainEntity.provider["@id"], node("Organization")["@id"]);
-  assert.equal(node("WebPage").description, await meta("description"));
+  assert.equal(node("WebPage").description, description);
+  assert.equal(node("WebPage").mainEntity.description, description);
 
   const robots = await (await page.request.get(origin + "/robots.txt")).text();
   assert.ok(robots.includes("Sitemap: " + home + "sitemap.xml"));
