@@ -1,0 +1,145 @@
+:root {
+  --head-height: 4.75rem;
+  scroll-padding-block-start: calc(var(--head-height) + .75rem);
+}
+
+.site-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 10;
+  border-bottom: 1px solid var(--beauty-border);
+  background: var(--beauty-background);
+}
+
+.site-head .bar {
+  min-block-size: var(--head-height);
+  padding-block: 0;
+}
+
+.site-head a, .site-head summary { text-decoration: none; }
+.site-head .brand { margin-inline-end: auto; }
+.site-head .head-action {
+  margin: 0 0 0 auto;
+  min-block-size: 2.75rem;
+  padding: .65rem 1.2rem;
+  font-size: 1rem;
+}
+
+.menu-toggle { display: none; }
+#sections { display: flex; align-items: center; gap: clamp(1.25rem, 2.25vw, 2.25rem); }
+#sections details { position: relative; margin: 0; padding: 0; border: 0; }
+#sections > a, #sections summary, .submenu a {
+  display: flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  margin: 0;
+  font-weight: 400;
+}
+
+#sections summary { gap: .65rem; list-style: none; }
+#sections summary::-webkit-details-marker { display: none; }
+#sections summary::after {
+  content: "";
+  inline-size: .48rem;
+  block-size: .48rem;
+  margin-block-end: .25rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+#sections details[open] summary::after {
+  transform: rotate(225deg);
+  margin-block: .25rem 0;
+}
+#sections summary:hover, #sections details[open] summary { color: var(--beauty-hover); }
+
+.submenu {
+  position: absolute;
+  inset-block-start: calc(100% + .5rem);
+  inset-inline-end: -1.25rem;
+  inline-size: 15rem;
+  max-block-size: calc(100dvh - var(--head-height) - 1rem);
+  overflow: auto;
+  padding: .75rem;
+  background: var(--beauty-background);
+  border: 1px solid var(--beauty-border);
+  border-radius: 1rem;
+  box-shadow: 0 .75rem 2rem #0002;
+}
+.submenu a { padding: .65rem .85rem; border-radius: .6rem; }
+.submenu a:hover, .submenu a:focus-visible { background: var(--beauty-surface); }
+
+.catalog {
+  inset-inline: -1.25rem auto;
+  inline-size: 34rem;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+}
+.catalog a:not(.all-topics) { display: block; }
+.catalog span { display: block; color: var(--beauty-muted); font-size: .93rem; }
+.all-topics { grid-column: 1 / -1; margin-block-start: .5rem; border-top: 1px solid var(--beauty-border); }
+
+@media (max-width: 62rem) {
+  :root { --head-height: 4rem; }
+  .site-head .bar { gap: .5rem; }
+  .site-head .brand { font-size: .95rem; letter-spacing: .1em; }
+  .site-head .head-action { padding-inline: .8rem; font-size: .94rem; }
+  .enhanced .menu-toggle {
+    order: 1;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    color: var(--beauty-heading);
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    padding: 0;
+    border: 1px solid var(--beauty-border);
+    border-radius: 50%;
+  }
+  .menu-toggle span::before, .menu-toggle span::after {
+    content: "";
+    display: block;
+    inline-size: 1.15rem;
+    block-size: 2px;
+    background: currentColor;
+  }
+  .menu-toggle span::after { margin-block-start: 4px; }
+  [aria-expanded="true"] span::before { transform: translateY(3px) rotate(45deg); }
+  [aria-expanded="true"] span::after { transform: translateY(-3px) rotate(-45deg); }
+  .enhanced [aria-expanded="false"] + nav { display: none; }
+  .enhanced #sections {
+    position: absolute;
+    inset: 100% 0 auto;
+    max-block-size: calc(100dvh - var(--head-height) - 1rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: .5rem var(--gutter) 1rem;
+    background: var(--beauty-background);
+    border-bottom: 1px solid var(--beauty-border);
+    box-shadow: 0 1rem 1.25rem #0001;
+  }
+  .site-head:not(.enhanced) { position: static; }
+  #sections { order: 2; display: block; inline-size: 100%; }
+  #sections > a, #sections summary {
+    justify-content: space-between;
+    font-size: 1.17rem;
+    min-block-size: 3.25rem;
+  }
+  #sections > * + * { border-top: 1px solid var(--beauty-border); }
+  .submenu {
+    position: static;
+    display: block;
+    inline-size: auto;
+    max-block-size: none;
+    padding: 0 0 .5rem;
+    box-shadow: none;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+@media (max-width: 22rem) {
+  .site-head .bar { gap: .25rem; }
+  .site-head .brand { font-size: .875rem; }
+  .site-head .head-action { padding-inline: .55rem; font-size: .875rem; }
+}

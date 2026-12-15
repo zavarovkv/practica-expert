@@ -1,24 +1,16 @@
-{{ define "header" }}
-  <header id="top" class="wrap bar">
-    <strong class="brand">PRACTICA</strong>
-    <nav aria-label="Разделы страницы">
-      <a href="#about">{{ .Params.about.label }}</a>
-      <a href="#topics">Направления</a>
-      <a href="#formats">{{ .Params.formats.label }}</a>
-    </nav>
-    <a href="#contact">{{ .Params.contact.action }}</a>
-  </header>
-{{ end }}
+{{ define "header" }}{{ partial "navigation.html" . }}{{ end }}
 
 {{ define "main" }}
   {{ with .Params.hero }}
     <section class="wrap hero" aria-labelledby="headline">
       <hgroup>
-        <p class="label" lang="en">{{ .label }}</p>
+        <p class="label">{{ .label }}</p>
         <h1 id="headline">{{ .first }}<br>{{ .second }} <span>{{ .accent }}</span></h1>
       </hgroup>
       <div class="row">
-        <p class="label" lang="en">{{ .areas }}</p>
+        <div class="shortcuts" role="group" aria-label="Примеры задач по направлениям">
+          {{ range $.Params.topics.items }}<a href="#{{ .id }}">{{ .short }}</a>{{ end }}
+        </div>
         <div class="intro">
           <p class="lead">{{ .lead }}</p>
           <p>{{ .text }}</p>
@@ -32,22 +24,23 @@
     </section>
   {{ end }}
 
-  {{ partial "overview.html" (dict "id" "about" "section" .Params.about) }}
-
   {{ with .Params.topics }}
     <section class="wrap band ruled" id="topics" aria-labelledby="topics-title">
       <h2 id="topics-title">{{ .title }}</h2>
       <ul class="grid topics" role="list">
         {{ range $i, $item := .items }}
-          <li>
+          <li id="{{ .id }}">
             <span class="number" aria-hidden="true">{{ printf "%02d" (add $i 1) }}</span>
-            <h3><a href="#contact" data-topic="{{ .title }}" aria-label="Выбрать направление {{ .title }}">{{ .title }}</a></h3>
+            <h3>{{ .title }}</h3>
             <p>{{ .text }}</p>
+            <a href="#contact" data-topic="{{ .title }}" aria-label="Выбрать тему «{{ .title }}»">Выбрать тему <span aria-hidden="true">↘</span></a>
           </li>
         {{ end }}
       </ul>
     </section>
   {{ end }}
+
+  {{ partial "overview.html" (dict "id" "about" "section" .Params.about) }}
 
   <div class="dark">
     {{ partial "overview.html" (dict "id" "program" "section" .Params.program) }}

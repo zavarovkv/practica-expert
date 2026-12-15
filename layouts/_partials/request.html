@@ -7,47 +7,46 @@
   <div class="paper">
     {{/* Only the local script reads these controls. No form data is submitted. */}}
     <form id="request" autocomplete="off" aria-describedby="brief-hint">
-      <div class="pair">
-        <div>
-          <label for="person">Ваше имя</label>
-          <input id="person" type="text">
+      <label for="task">Задача обучения <span>Обязательно</span></label>
+      <textarea id="task" rows="3" placeholder="Например, научить менеджеров проверять продуктовые гипотезы" required></textarea>
+      <label for="topic">Направление обучения</label>
+      <select id="topic">
+        <option value="">Пока не выбрано</option>
+        {{ range .Params.topics.items }}<option>{{ .title }}</option>{{ end }}
+      </select>
+      <details class="extras">
+        <summary>Участники, сроки и контакты <span>По желанию</span></summary>
+        <div class="pair">
+          <div>
+            <label for="people">Количество участников</label>
+            <input id="people" type="number" inputmode="numeric" min="1" step="1">
+          </div>
+          <div>
+            <label for="timing">Желаемые сроки</label>
+            <input id="timing" type="text">
+          </div>
+          <div>
+            <label for="person">Ваше имя</label>
+            <input id="person" type="text">
+          </div>
+          <div>
+            <label for="company">Компания</label>
+            <input id="company" type="text">
+          </div>
+          <div>
+            <label for="role">Должность</label>
+            <input id="role" type="text">
+          </div>
+          <div>
+            <label for="email">Корпоративная почта</label>
+            <input id="email" type="email">
+          </div>
         </div>
-        <div>
-          <label for="company">Компания</label>
-          <input id="company" type="text">
-        </div>
-        <div>
-          <label for="role">Должность</label>
-          <input id="role" type="text">
-        </div>
-        <div>
-          <label for="email">Корпоративная почта</label>
-          <input id="email" type="email">
-        </div>
-        <div>
-          <label for="topic">Направление обучения</label>
-          <select id="topic">
-            <option value="">Пока не выбрано</option>
-            {{ range .Params.topics.items }}<option>{{ .title }}</option>{{ end }}
-          </select>
-        </div>
-        <div>
-          <label for="people">Количество участников</label>
-          <input id="people" type="number" inputmode="numeric" min="1" step="1">
-        </div>
-        <div>
-          <label for="task">Задача обучения</label>
-          <textarea id="task" rows="3" placeholder="Чему должна научиться команда?" required></textarea>
-        </div>
-        <div>
-          <label for="timing">Желаемые сроки</label>
-          <input id="timing" type="text">
-        </div>
-      </div>
-      <button type="submit">Составить текст</button>
+      </details>
+      <button type="submit">Составить черновик</button>
     </form>
     <div id="result" hidden>
-      <label for="draft">Текст заявки</label>
+      <label for="draft">Черновик заявки</label>
       <textarea id="draft" rows="10" readonly></textarea>
       <div class="actions">
         <button type="button" id="copy">Скопировать текст</button>

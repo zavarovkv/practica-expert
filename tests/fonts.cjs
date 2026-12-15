@@ -2,6 +2,63 @@
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright-core");
 
+async function checkNavigation(page, width) {
+  const mobile = width <= 992;
+  const toggle = page.locator(".menu-toggle");
+  const nav = page.locator("#sections");
+  const groups = nav.locator("summary");
+  assert.equal(await toggle.isVisible(), mobile);
+  assert.equal(await nav.isVisible(), !mobile);
+  const metrics = await page.evaluate(() => {
+    const box = s => document.querySelector(s).getBoundingClientRect();
+    const font = s => parseFloat(getComputedStyle(document.querySelector(s)).fontSize);
+    return {
+      header: Math.round(box("header").height),
+      h1: font("h1"), h2: font("#topics-title"),
+      button: Math.round(box(".hero .beauty-button").bottom),
+      task: Math.round(box("#task").top - box("#contact").top),
+      page: document.documentElement.scrollHeight,
+      topics: Math.round(box("#topics").top)
+    };
+  });
+  console.log("Layout", width, JSON.stringify(metrics));
+  assert.ok(metrics.header <= (mobile ? 66 : 78), "Header wrapped at " + width);
+  if (width >= 1280) assert.ok(metrics.button <= 768, "Primary button below the fold");
+  assert.ok(metrics.task + metrics.header < 700, "Required field below the fold");
+  if (mobile) await toggle.click();
+  await groups.first().press("Enter");
+  const catalog = nav.locator(".catalog");
+  assert.ok(await catalog.isVisible());
+  const rect = await catalog.boundingBox();
+  assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1);
+  await page.keyboard.press("Escape");
+  assert.ok(await catalog.isHidden());
+  assert.ok(await groups.first().evaluate(s => s === document.activeElement));
+  if (mobile) {
+    await page.keyboard.press("Escape");
+    assert.ok(await nav.isHidden());
+    assert.ok(await toggle.evaluate(b => b === document.activeElement));
+    await toggle.click();
+  }
+  await groups.last().click();
+  await nav.locator('[href="#experts"]').click();
+  assert.equal(new URL(page.url()).hash, "#experts");
+  assert.equal(await nav.locator("details[open]").count(), 0);
+  assert.equal(await nav.isVisible(), !mobile);
+  if (mobile) await toggle.click();
+  await groups.first().click();
+  await catalog.locator('[href="#marketing"]').click();
+  assert.equal(new URL(page.url()).hash, "#marketing");
+  assert.ok(await catalog.isHidden());
+  assert.ok(await page.evaluate(() =>
+    document.querySelector("#marketing").getBoundingClientRect().top >=
+    document.querySelector("header").getBoundingClientRect().bottom
+  ), "Sticky header obscures the selected topic");
+  await page.locator(".site-head .brand").click();
+  await page.locator('.shortcuts [href="#product"]').click();
+  assert.equal(new URL(page.url()).hash, "#product");
+}
+
 async function checkLanding(page, width) {
   const layout = await page.evaluate(() => {
     const columns = selector => getComputedStyle(document.querySelector(selector))
@@ -10,7 +67,7 @@ async function checkLanding(page, width) {
       sections: document.querySelectorAll("main section").length,
       topics: columns(".topics"),
       steps: columns(".steps"),
-      form: columns("form .pair"),
+
       brokenLinks: Array.from(document.links, a => a.hash).filter(hash =>
         !document.getElementById(hash.slice(1))),
       overflow: Array.from(document.querySelectorAll("h1, h2, h3, p, li, form, .bar"))
@@ -21,12 +78,13 @@ async function checkLanding(page, width) {
     sections: 8,
     topics: width <= 608 ? 1 : width <= 1088 ? 2 : 4,
     steps: width <= 608 ? 1 : width <= 1088 ? 2 : 3,
-    form: width <= 768 ? 1 : 2,
+
     brokenLinks: [], overflow: []
   });
   assert.equal(await page.locator("form label").count(), 8);
   assert.ok(await page.locator(".highlight").evaluate(p => getComputedStyle(p).fontFamily.includes("ALS Mirta")));
-  const topics = await page.locator("[data-topic]").allTextContents();
+  await checkNavigation(page, width);
+  const topics = await page.locator("[data-topic]").evaluateAll(links => links.map(a => a.dataset.topic));
   assert.equal(topics.length, 4);
   assert.deepEqual(await page.locator("#topic option").allTextContents().then(o => o.slice(1)), topics);
 
@@ -44,6 +102,14 @@ async function checkLanding(page, width) {
   assert.equal(await page.locator("#task").evaluate(t => t.validity.customError), true);
   const task = "Проверить гипотезу роста\nСравнить два канала";
   await page.fill("#task", task);
+  assert.ok(await page.isHidden("#person"));
+  await page.click(".extras summary");
+  assert.equal(await page.locator("form .pair").evaluate(el =>
+    getComputedStyle(el).gridTemplateColumns.split(" ").length), width <= 768 ? 1 : 2);
+  await page.fill("#email", "invalid");
+  await page.click(".extras summary");
+  await page.click("form button");
+  assert.ok(await page.isVisible("#email"), "Reveal invalid optional fields");
   await page.fill("#person", "Анна");
   await page.fill("#email", "anna@example.org");
   await page.fill("#people", "12");
@@ -82,9 +148,10 @@ async function checkLanding(page, width) {
   const browser = await chromium.launch({ channel: "chrome" });
   try {
     for (const [width, colorScheme] of [[320, "light"], [390, "dark"], [768, "light"],
-      [1024, "dark"], [1280, "light"], [1440, "light"]]) {
+      [769, "light"], [992, "light"], [993, "light"], [1024, "dark"], [1088, "light"],
+      [1089, "light"], [1280, "light"], [1366, "light"], [1440, "light"]]) {
       const page = await browser.newPage({ viewport: { width, height: 800 }, colorScheme });
-      page.setDefaultTimeout(5000);
+      page.setDefaultTimeout(10000);
       const errors = [];
       page.on("pageerror", e => errors.push(e.message));
       page.on("request", r => {

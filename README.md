@@ -1,6 +1,6 @@
 # practica.expert
 
-Статический сайт на Hugo. Тексты восьми разделов главной страницы находятся в `content/_index.md`, шаблоны в `layouts/`. Список направлений используется и на странице, и в форме. За типографику отвечает Beauty.css с настройками из `assets/fonts.css`. Сетка, цвета и адаптивные стили главной страницы вынесены в `assets/home.css`.
+Статический сайт на Hugo. Тексты восьми разделов главной страницы находятся в `content/_index.md`, шаблоны в `layouts/`. Список направлений используется и на странице, и в форме. За типографику отвечает Beauty.css с настройками из `assets/fonts.css`. Сетка и цвета главной страницы вынесены в `assets/home.css`. Меню собрано из `layouts/_partials/navigation.html`, `assets/navigation.css` и `assets/navigation.js`. У каждого направления свой якорь из поля `id`. Из меню и с первого экрана он ведёт к примеру задачи. Кнопка выбора темы подставляет её в черновик.
 
 Форма в `layouts/_partials/request.html` работает локально. Скрипт `assets/request.js` составляет черновик, позволяет вернуться к редактированию и копирует текст по нажатию кнопки. Обязательно только описание задачи. Скрипт не отправляет данные и не записывает их в хранилище браузера.
 
@@ -16,7 +16,7 @@ hugo server
 
 ## Публикация
 
-В [Settings → Pages](https://github.com/zavarovkv/practica-expert/settings/pages) выбраны GitHub Actions и домен `practica.expert`. Workflow [Publish Hugo](https://github.com/zavarovkv/practica-expert/actions/workflows/hugo.yml) проверяет в Chrome вёрстку, шрифты и работу формы на шести ширинах от 320 до 1440 пикселей. Публикация запускается только из `main`. Готовый каталог `public/` передается в Pages как артефакт. Старая ветка `gh-pages` больше не обновляется.
+В [Settings → Pages](https://github.com/zavarovkv/practica-expert/settings/pages) выбраны GitHub Actions и домен `practica.expert`. Workflow [Publish Hugo](https://github.com/zavarovkv/practica-expert/actions/workflows/hugo.yml) проверяет в Chrome вёрстку, шрифты и работу формы на ширинах от 320 до 1440 пикселей, в том числе по обе стороны точек переключения меню и колонок. Публикация запускается только из `main`. Готовый каталог `public/` передается в Pages как артефакт. Старая ветка `gh-pages` больше не обновляется.
 
 На время разработки у главной страницы включён `noindex`. Перед открытием сайта для поисковых систем удалите этот параметр в `content/_index.md` и включите генерацию карты сайта в `hugo.toml`.
 

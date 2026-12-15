@@ -59,4 +59,10 @@ document.getElementById("copy").addEventListener("click", async () => {
   }
 });
 
+// Reveal collapsed optional fields before the browser focuses an invalid control.
+form.addEventListener("invalid", event => {
+  const extras = event.target.closest("details");
+  if (extras) extras.open = true;
+}, true);
+
 document.getElementById("brief").hidden = false;

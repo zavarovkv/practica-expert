@@ -1,0 +1,30 @@
+<header class="site-head">
+  <div class="wrap bar">
+    <a class="brand" href="#top" aria-label="PRACTICA, в начало страницы">PRACTICA</a>
+    <button class="menu-toggle" type="button" aria-controls="sections" aria-expanded="false" aria-label="Меню разделов">
+      <span aria-hidden="true"></span>
+    </button>
+    <nav id="sections" aria-label="Разделы страницы">
+      <details name="navigation">
+        <summary>Направления</summary>
+        <div class="submenu catalog">
+          {{ range .Params.topics.items }}
+            <a href="#{{ .id }}"><strong>{{ .title }}</strong><span>{{ .hint }}</span></a>
+          {{ end }}
+          <a class="all-topics" href="#topics">Все направления</a>
+        </div>
+      </details>
+      <a href="#formats">Форматы</a>
+      <a href="#program">Пример программы</a>
+      <details name="navigation">
+        <summary>О бюро</summary>
+        <div class="submenu">
+          <a href="#about">Наш подход</a>
+          <a href="#experts">Эксперты</a>
+          <a href="#steps">Этапы работы</a>
+        </div>
+      </details>
+    </nav>
+    <a class="beauty-button head-action" href="#contact">{{ .Params.contact.action }}</a>
+  </div>
+</header>
