@@ -1,4 +1,4 @@
-# [PRACTICA](https://practica.expert/)
+# [Practica](https://practica.expert/)
 
 A Hugo site for corporate training. Edit the homepage in [content/_index.md](content/_index.md).
 
