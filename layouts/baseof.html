@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     {{ if or .Params.noindex (eq .Kind "404") }}<meta name="robots" content="noindex">{{ end }}
     <title>{{ site.Title }} — {{ if eq .Kind "404" }}Страница не найдена{{ else }}{{ .Title }}{{ end }}</title>
+    {{ with .Description }}<meta name="description" content="{{ . }}">{{ end }}
     {{ if ne .Kind "404" }}<link rel="canonical" href="{{ .Permalink }}">{{ end }}
     <link rel="icon" href="{{ "mark.svg" | relURL }}" type="image/svg+xml">
     {{ $faces := partialCached "fonts.html" . }}
@@ -16,10 +17,20 @@
     {{ with slice $beauty $fonts | resources.Concat "practica.min.css" | fingerprint }}
       <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">
     {{ end }}
+    {{ if .IsHome }}
+      {{ with resources.Get "home.css" | minify | fingerprint }}
+        <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">
+      {{ end }}
+      {{ with resources.Get "request.js" | minify | fingerprint }}
+        <script defer src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>
+      {{ end }}
+    {{ end }}
   </head>
   <body>
+    {{ block "header" . }}{{ end }}
     <main>
       {{ block "main" . }}{{ end }}
     </main>
+    {{ block "footer" . }}{{ end }}
   </body>
 </html>

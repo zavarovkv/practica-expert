@@ -1,6 +1,8 @@
 # practica.expert
 
-Статический сайт на Hugo. Текст главной страницы находится в `content/_index.md`, шаблоны в `layouts/`. Оформление задаёт Beauty.css, шрифты настроены в `assets/fonts.css`.
+Статический сайт на Hugo. Тексты восьми разделов главной страницы находятся в `content/_index.md`, шаблоны в `layouts/`. Список направлений используется и на странице, и в форме. За типографику отвечает Beauty.css с настройками из `assets/fonts.css`. Сетка, цвета и адаптивные стили главной страницы вынесены в `assets/home.css`.
+
+Форма в `layouts/_partials/request.html` работает локально. Скрипт `assets/request.js` составляет черновик, позволяет вернуться к редактированию и копирует текст по нажатию кнопки. Обязательно только описание задачи. Скрипт не отправляет данные и не записывает их в хранилище браузера.
 
 ## Локальный запуск
 
@@ -14,7 +16,7 @@ hugo server
 
 ## Публикация
 
-В [Settings → Pages](https://github.com/zavarovkv/practica-expert/settings/pages) выбраны GitHub Actions и домен `practica.expert`. Workflow [Publish Hugo](https://github.com/zavarovkv/practica-expert/actions/workflows/hugo.yml) проверяет сборку и шрифты в Chrome на ширине 320, 390 и 1280 пикселей. Публикация запускается только из `main`. Готовый каталог `public/` передается в Pages как артефакт. Старая ветка `gh-pages` больше не обновляется.
+В [Settings → Pages](https://github.com/zavarovkv/practica-expert/settings/pages) выбраны GitHub Actions и домен `practica.expert`. Workflow [Publish Hugo](https://github.com/zavarovkv/practica-expert/actions/workflows/hugo.yml) проверяет в Chrome вёрстку, шрифты и работу формы на шести ширинах от 320 до 1440 пикселей. Публикация запускается только из `main`. Готовый каталог `public/` передается в Pages как артефакт. Старая ветка `gh-pages` больше не обновляется.
 
 На время разработки у главной страницы включён `noindex`. Перед открытием сайта для поисковых систем удалите этот параметр в `content/_index.md` и включите генерацию карты сайта в `hugo.toml`.
 
@@ -24,7 +26,7 @@ Hugo объединяет [Beauty.css](https://github.com/zavarovkv/beauty-css/t
 
 Список файлов и контрольные суммы находятся в `data/fonts.json`. Для первой сборки Hugo загружает пять начертаний ALS с сайта владельца `zavarov.com` и сверяет SHA-256. При ошибке сборка останавливается. Для работы без сети можно положить исходные файлы под `assets/private-fonts/` по путям из списка. Они исключены из Git. Браузер загружает шрифты с домена самой страницы. На главной предзагружаются только Story Regular и Sourdine Medium. Использование ALS для другого сайта требует отдельной проверки условий лицензии.
 
-Обычные Markdown-страницы используют `layouts/page.html`, разделы с дочерними страницами — `layouts/section.html`. Все страницы используют стандартную вёрстку, отступы и цветовые схемы Beauty.css.
+Обычные Markdown-страницы используют `layouts/page.html`, разделы с дочерними страницами — `layouts/section.html`. Для них сохранена стандартная вёрстка Beauty.css.
 
 ## Подключение домена через Яндекс Облако
 

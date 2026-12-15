@@ -1,7 +1,117 @@
+{{ define "header" }}
+  <header id="top" class="wrap bar">
+    <strong class="brand">PRACTICA</strong>
+    <nav aria-label="Разделы страницы">
+      <a href="#about">{{ .Params.about.label }}</a>
+      <a href="#topics">Направления</a>
+      <a href="#formats">{{ .Params.formats.label }}</a>
+    </nav>
+    <a href="#contact">{{ .Params.contact.action }}</a>
+  </header>
+{{ end }}
+
 {{ define "main" }}
-  <hgroup>
-    <h1>{{ site.Title }}</h1>
-    <p>{{ .Title }}</p>
-  </hgroup>
-  {{ .Content }}
+  {{ with .Params.hero }}
+    <section class="wrap hero" aria-labelledby="headline">
+      <hgroup>
+        <p class="label" lang="en">{{ .label }}</p>
+        <h1 id="headline">{{ .first }}<br>{{ .second }} <span>{{ .accent }}</span></h1>
+      </hgroup>
+      <div class="row">
+        <p class="label" lang="en">{{ .areas }}</p>
+        <div class="intro">
+          <p class="lead">{{ .lead }}</p>
+          <p>{{ .text }}</p>
+          <a class="beauty-button" href="#contact">{{ $.Params.contact.action }}
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M2 3l13 12M4 15h11V4"/>
+            </svg>
+          </a>
+        </div>
+      </div>
+    </section>
+  {{ end }}
+
+  {{ partial "overview.html" (dict "id" "about" "section" .Params.about) }}
+
+  {{ with .Params.topics }}
+    <section class="wrap band ruled" id="topics" aria-labelledby="topics-title">
+      <h2 id="topics-title">{{ .title }}</h2>
+      <ul class="grid topics" role="list">
+        {{ range $i, $item := .items }}
+          <li>
+            <span class="number" aria-hidden="true">{{ printf "%02d" (add $i 1) }}</span>
+            <h3><a href="#contact" data-topic="{{ .title }}" aria-label="Выбрать направление {{ .title }}">{{ .title }}</a></h3>
+            <p>{{ .text }}</p>
+          </li>
+        {{ end }}
+      </ul>
+    </section>
+  {{ end }}
+
+  <div class="dark">
+    {{ partial "overview.html" (dict "id" "program" "section" .Params.program) }}
+  </div>
+
+  {{ with .Params.experts }}
+    <section class="wrap band row" id="experts" aria-labelledby="experts-title">
+      <p class="label">{{ .label }}</p>
+      <div>
+        <h2 id="experts-title">{{ .title }}</h2>
+        <div class="pair">
+          <div>{{ range .text }}<p>{{ . }}</p>{{ end }}</div>
+          <div>
+            <p class="highlight">{{ .highlight }}</p>
+            <p>{{ .note }}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  {{ end }}
+
+  {{ with .Params.steps }}
+    <section class="wrap band ruled" id="steps" aria-labelledby="steps-title">
+      <h2 id="steps-title">{{ .title }}</h2>
+      <ol class="grid steps" role="list">
+        {{ range $i, $item := .items }}
+          <li>
+            <span class="number" aria-hidden="true">{{ printf "%02d" (add $i 1) }}</span>
+            <h3>{{ .title }}</h3>
+            <p>{{ .text }}</p>
+          </li>
+        {{ end }}
+      </ol>
+    </section>
+  {{ end }}
+
+  {{ with .Params.formats }}
+    <section class="wrap band row ruled" id="formats" aria-labelledby="formats-title">
+      <p class="label">{{ .label }}</p>
+      <div>
+        <h2 id="formats-title">{{ .title }}</h2>
+        <ul class="lines formats" role="list">
+          {{ range .items }}
+            <li class="pair"><h3>{{ .title }}</h3><p>{{ .text }}</p></li>
+          {{ end }}
+        </ul>
+      </div>
+    </section>
+  {{ end }}
+
+  <section class="dark" id="contact" aria-labelledby="contact-title">
+    <div class="wrap band">
+      <h2 id="contact-title">{{ .Params.contact.title }}</h2>
+      {{ partial "request.html" . }}
+    </div>
+  </section>
+{{ end }}
+
+{{ define "footer" }}
+  <footer class="dark">
+    <div class="wrap bar">
+      <strong class="brand">PRACTICA</strong>
+      {{ with .Params.hero }}<span>{{ .first }} {{ .second }} {{ .accent }}</span>{{ end }}
+      <a href="#top">Наверх ↑</a>
+    </div>
+  </footer>
 {{ end }}
