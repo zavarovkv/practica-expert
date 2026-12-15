@@ -1,0 +1,13 @@
+{{ range $i, $item := .items }}
+  {{ if and $.selectable (not (findRE "^[a-z][a-z0-9-]*$" (default "" .id))) }}
+    {{ errorf "Invalid topic id for %q" .title }}
+  {{ end }}
+  <li{{ if $.selectable }} id="{{ .id }}"{{ end }}>
+    <span class="number" aria-hidden="true">{{ printf "%02d" (add $i 1) }}</span>
+    <h3>{{ .title }}</h3>
+    <p>{{ .text }}</p>
+    {{ if $.selectable }}
+      <a href="#contact" data-topic="{{ .id }}" aria-label="Выбрать тему «{{ .title }}»">Выбрать тему <span aria-hidden="true">↘</span></a>
+    {{ end }}
+  </li>
+{{ end }}

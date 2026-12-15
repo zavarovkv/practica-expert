@@ -28,14 +28,7 @@
     <section class="wrap band ruled" id="topics" aria-labelledby="topics-title">
       <h2 id="topics-title">{{ .title }}</h2>
       <ul class="grid topics" role="list">
-        {{ range $i, $item := .items }}
-          <li id="{{ .id }}">
-            <span class="number" aria-hidden="true">{{ printf "%02d" (add $i 1) }}</span>
-            <h3>{{ .title }}</h3>
-            <p>{{ .text }}</p>
-            <a href="#contact" data-topic="{{ .title }}" aria-label="Выбрать тему «{{ .title }}»">Выбрать тему <span aria-hidden="true">↘</span></a>
-          </li>
-        {{ end }}
+        {{ partial "cards.html" (dict "items" .items "selectable" true) }}
       </ul>
     </section>
   {{ end }}
@@ -66,13 +59,7 @@
     <section class="wrap band ruled" id="steps" aria-labelledby="steps-title">
       <h2 id="steps-title">{{ .title }}</h2>
       <ol class="grid steps" role="list">
-        {{ range $i, $item := .items }}
-          <li>
-            <span class="number" aria-hidden="true">{{ printf "%02d" (add $i 1) }}</span>
-            <h3>{{ .title }}</h3>
-            <p>{{ .text }}</p>
-          </li>
-        {{ end }}
+        {{ partial "cards.html" (dict "items" .items "selectable" false) }}
       </ol>
     </section>
   {{ end }}

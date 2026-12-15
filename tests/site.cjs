@@ -60,7 +60,17 @@ async function checkRefresh(browser, origin, width) {
     const noJS = await browser.newPage({ viewport, javaScriptEnabled: false });
     await noJS.goto(origin);
     assert.ok(await noJS.locator("#sections").isVisible(), "Links accessible without JS");
+    assert.ok(await noJS.locator("#brief-fallback").isVisible());
     await noJS.close();
+
+    // A blocked bundle differs from a browser with scripting disabled.
+    const blocked = await browser.newPage({ viewport });
+    await blocked.route(/\/home\..*\.js$/, route => route.abort());
+    await blocked.goto(origin);
+    await blocked.locator(".menu-toggle").click();
+    assert.ok(await blocked.locator("#sections").isVisible());
+    assert.ok(await blocked.locator("#brief-fallback").isVisible());
+    await blocked.close();
   }
 }
 
@@ -87,6 +97,10 @@ async function checkNavigation(page, width) {
   assert.ok(metrics.header <= (mobile ? 66 : 78), "Header wrapped at " + width);
   if (width >= 1280) assert.ok(metrics.button <= 768, "Primary button below the fold");
   assert.ok(metrics.task + metrics.header < 700, "Required field below the fold");
+  await page.keyboard.press("Tab");
+  assert.ok(await page.locator(".skip").evaluate(link => link === document.activeElement));
+  await page.keyboard.press("Enter");
+  assert.ok(await page.locator("main").evaluate(main => main === document.activeElement));
   if (mobile) await toggle.click();
   await groups.first().press("Enter");
   const catalog = nav.locator(".catalog");
@@ -109,16 +123,20 @@ async function checkNavigation(page, width) {
   assert.equal(await nav.isVisible(), !mobile);
   if (mobile) await toggle.click();
   await groups.first().click();
-  await catalog.locator('[href="#marketing"]').click();
-  assert.equal(new URL(page.url()).hash, "#marketing");
+  const target = catalog.locator("a:not(.all-topics)").last();
+  const hash = await target.getAttribute("href");
+  await target.click();
+  assert.equal(new URL(page.url()).hash, hash);
   assert.ok(await catalog.isHidden());
   assert.ok(await page.evaluate(() =>
-    document.querySelector("#marketing").getBoundingClientRect().top >=
+    document.getElementById(location.hash.slice(1)).getBoundingClientRect().top >=
     document.querySelector("header").getBoundingClientRect().bottom
   ), "Sticky header obscures the selected topic");
   await page.locator(".site-head .brand").click();
-  await page.locator('.shortcuts [href="#product"]').click();
-  assert.equal(new URL(page.url()).hash, "#product");
+  const link = page.locator(".shortcuts a").first();
+  const shortcut = await link.getAttribute("href");
+  await link.click();
+  assert.equal(new URL(page.url()).hash, shortcut);
 }
 
 async function checkLanding(page, width, colorScheme) {
@@ -133,7 +151,10 @@ async function checkLanding(page, width, colorScheme) {
       sections: document.querySelectorAll("main section").length,
       topics: columns(".topics"),
       steps: columns(".steps"),
-
+      duplicateIds: Array.from(document.querySelectorAll("[id]")).filter(el =>
+        document.getElementById(el.id) !== el).map(el => el.id),
+      unlabelled: Array.from(document.querySelectorAll("input,textarea,select")).filter(el =>
+        !el.labels.length).map(el => el.id),
       brokenLinks: Array.from(document.links, a => a.hash).filter(hash =>
         !document.getElementById(hash.slice(1))),
       overflow: Array.from(document.querySelectorAll("h1, h2, h3, p, li, form, .bar"))
@@ -146,18 +167,29 @@ async function checkLanding(page, width, colorScheme) {
     topics: width <= 608 ? 1 : width <= 1088 ? 2 : 4,
     steps: width <= 608 ? 1 : width <= 1088 ? 2 : 3,
 
-    brokenLinks: [], overflow: []
+    duplicateIds: [], unlabelled: [], brokenLinks: [], overflow: []
   });
   assert.equal(await page.locator("form label").count(), 8);
   assert.ok(await page.locator(".highlight").evaluate(p => getComputedStyle(p).fontFamily.includes("ALS Mirta")));
   await checkNavigation(page, width);
-  const topics = await page.locator("[data-topic]").evaluateAll(links => links.map(a => a.dataset.topic));
-  assert.equal(topics.length, 4);
-  assert.deepEqual(await page.locator("#topic option").allTextContents().then(o => o.slice(1)), topics);
+}
+
+async function checkRequest(page, width) {
+  const topics = await page.locator(".topics li").evaluateAll(items => items.map(item =>
+    [item.id, item.querySelector("h3").textContent]));
+  assert.ok(topics.length);
+  const ids = topics.map(([id]) => id);
+  for (const selector of [".catalog a:not(.all-topics)", ".shortcuts a"]) {
+    assert.deepEqual(await page.locator(selector).evaluateAll(links => links.map(a => a.hash.slice(1))), ids);
+  }
+  assert.deepEqual(await page.locator("[data-topic]").evaluateAll(links => links.map(a => a.dataset.topic)), ids);
+  assert.deepEqual(await page.locator("#topic option").evaluateAll(opts =>
+    opts.slice(1).map(o => [o.value, o.label])), topics);
+  assert.ok(await page.isHidden("#brief-fallback"));
 
   await page.locator("[data-topic]").last().click();
   assert.equal(new URL(page.url()).hash, "#contact");
-  assert.equal(await page.inputValue("#topic"), topics.at(-1));
+  assert.equal(await page.inputValue("#topic"), ids.at(-1));
   // Chrome can fetch the favicon after the page load and fragment navigation.
   // Finish those requests before entering any information into the form.
   await page.waitForLoadState("networkidle");
@@ -183,7 +215,7 @@ async function checkLanding(page, width, colorScheme) {
   await page.click("form button");
   assert.ok(await page.isVisible("#draft"));
   const draft = await page.inputValue("#draft");
-  for (const value of [task, "Анна", "anna@example.org", topics.at(-1), "12"]) {
+  for (const value of [task, "Анна", "anna@example.org", topics.at(-1)[1], "12"]) {
     assert.ok(draft.includes(value));
   }
   assert.ok(!draft.includes("Желаемые сроки"));
@@ -198,6 +230,8 @@ async function checkLanding(page, width, colorScheme) {
   assert.ok(await page.locator("#draft").evaluate(t => t.selectionStart === 0 && t.selectionEnd === t.value.length));
   await page.click("#edit");
   assert.equal(await page.inputValue("#task"), task);
+  assert.equal(await page.inputValue("#draft"), "");
+  assert.equal(await page.textContent("#feedback"), "");
   await page.selectOption("#topic", "");
   await page.fill("#people", "");
   await page.fill("#person", "");
@@ -245,7 +279,10 @@ async function checkLanding(page, width, colorScheme) {
             Math.round(h.offsetHeight / parseFloat(s.lineHeight)) === lines;
         }, path === "/" ? 2 : 1), "Unexpected Sourdine heading at " + width + "px on " + path);
         assert.ok(await page.locator("hgroup p").evaluate(p => getComputedStyle(p).fontFamily.includes("ALS Story")));
-        if (path === "/") await checkLanding(page, width, colorScheme);
+        if (path === "/") {
+          await checkLanding(page, width, colorScheme);
+          await checkRequest(page, width);
+        }
       }
       // Exercise characters and styles not present on the 404 page.
       const faces = await page.evaluate(async () => {

@@ -1,16 +1,19 @@
-// One set of links serves both the desktop dropdowns and mobile navigation.
+// The menu and its nested disclosures open without JavaScript.
 const header = document.querySelector(".site-head");
-const toggle = header.querySelector(".menu-toggle");
+const mobileMenu = header.querySelector(".mobile-menu");
 const sections = header.querySelector("nav");
 
-function closeMenu() {
-  toggle.setAttribute("aria-expanded", "false");
+function closeGroups() {
   for (const group of sections.querySelectorAll("details[open]")) group.open = false;
 }
 
-toggle.addEventListener("click", () => {
-  if (toggle.getAttribute("aria-expanded") === "true") closeMenu();
-  else toggle.setAttribute("aria-expanded", "true");
+function closeMenu() {
+  mobileMenu.open = false;
+  closeGroups();
+}
+
+mobileMenu.addEventListener("toggle", () => {
+  if (!mobileMenu.open) closeGroups();
 });
 
 document.addEventListener("click", event => {
@@ -27,9 +30,9 @@ document.addEventListener("keydown", event => {
   if (open) {
     open.open = false;
     open.querySelector("summary").focus();
-  } else if (toggle.getAttribute("aria-expanded") === "true") {
+  } else if (mobileMenu.open) {
     closeMenu();
-    toggle.focus();
+    mobileMenu.querySelector("summary").focus();
   }
 });
 

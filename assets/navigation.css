@@ -3,6 +3,15 @@
   scroll-padding-block-start: calc(var(--head-height) + .75rem);
 }
 
+.skip {
+  position: fixed;
+  inset: .5rem auto auto .5rem;
+  z-index: 11;
+  padding: .75rem 1rem;
+  background: var(--beauty-background);
+}
+.skip:not(:focus) { transform: translateY(-150%); }
+
 .site-head {
   position: sticky;
   inset-block-start: 0;
@@ -25,7 +34,7 @@
   font-size: 1rem;
 }
 
-.menu-toggle { display: none; }
+.mobile-menu { display: none; }
 #sections { display: flex; align-items: center; gap: clamp(1.25rem, 2.25vw, 2.25rem); }
 #sections details { position: relative; margin: 0; padding: 0; border: 0; }
 #sections > a, #sections summary, .submenu a {
@@ -84,8 +93,16 @@
   .site-head .bar { gap: .5rem; }
   .site-head .brand { font-size: .95rem; letter-spacing: .1em; }
   .site-head .head-action { padding-inline: .8rem; font-size: .94rem; }
-  .menu-toggle {
+  .mobile-menu {
     order: 1;
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .menu-toggle {
+    margin: 0;
+    list-style: none;
     display: grid;
     place-items: center;
     background: transparent;
@@ -104,9 +121,10 @@
     background: currentColor;
   }
   .menu-toggle span::after { margin-block-start: 4px; }
-  [aria-expanded="true"] span::before { transform: translateY(3px) rotate(45deg); }
-  [aria-expanded="true"] span::after { transform: translateY(-3px) rotate(-45deg); }
-  [aria-expanded="false"] + #sections { display: none; }
+  .menu-toggle::-webkit-details-marker { display: none; }
+  .mobile-menu[open] span::before { transform: translateY(3px) rotate(45deg); }
+  .mobile-menu[open] span::after { transform: translateY(-3px) rotate(-45deg); }
+  .mobile-menu:not([open]) + #sections { display: none; }
   #sections {
     display: block;
     order: 2;
@@ -139,11 +157,11 @@
   }
 }
 
-/* Keep links accessible without JS, without waiting for deferred JS to set the layout. */
+/* Keep the expanded sections in the document flow when scripts are disabled. */
 @media (max-width: 62rem) and (scripting: none) {
   .site-head { position: static; }
-  .menu-toggle { display: none; }
-  [aria-expanded="false"] + #sections {
+  .mobile-menu { display: none; }
+  .mobile-menu:not([open]) + #sections {
     display: block;
     position: static;
     padding: 0;

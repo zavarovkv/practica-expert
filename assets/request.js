@@ -5,11 +5,30 @@ const draft = document.getElementById("draft");
 const feedback = document.getElementById("feedback");
 const topic = document.getElementById("topic");
 
+function editDraft() {
+  result.hidden = true;
+  form.hidden = false;
+  draft.value = "";
+  feedback.textContent = "";
+}
+
+function formatDraft() {
+  const { people, timing, person, role, company, email } = form.elements;
+  const options = [topic, people, timing]
+    .filter(field => field.value.trim())
+    .map(field => {
+      const value = field === topic ? topic.selectedOptions[0].label : field.value.trim();
+      return field.labels[0].textContent + " — " + value;
+    });
+  const contact = [person, role, company, email].map(field => field.value.trim()).filter(Boolean);
+  return ["Заявка на корпоративное обучение", task.value.trim(),
+    options.join("\n"), contact.join(", ")].filter(Boolean).join("\n\n");
+}
+
 for (const link of document.querySelectorAll("[data-topic]")) {
   link.addEventListener("click", () => {
     topic.value = link.dataset.topic;
-    result.hidden = true;
-    form.hidden = false;
+    editDraft();
   });
 }
 
@@ -23,22 +42,14 @@ form.addEventListener("submit", event => {
     return;
   }
 
-  const options = [topic, form.elements.people, form.elements.timing]
-    .filter(field => field.value.trim())
-    .map(field => field.labels[0].textContent + " — " + field.value.trim());
-  const contact = [form.elements.person, form.elements.role, form.elements.company, form.elements.email]
-    .map(field => field.value.trim()).filter(Boolean);
-  draft.value = ["Заявка на корпоративное обучение", task.value.trim(),
-    options.join("\n"), contact.join(", ")].filter(Boolean).join("\n\n");
-  feedback.textContent = "";
+  draft.value = formatDraft();
   form.hidden = true;
   result.hidden = false;
   draft.focus();
 });
 
 document.getElementById("edit").addEventListener("click", () => {
-  result.hidden = true;
-  form.hidden = false;
+  editDraft();
   task.focus();
 });
 
@@ -65,4 +76,5 @@ form.addEventListener("invalid", event => {
   if (extras) extras.open = true;
 }, true);
 
+document.getElementById("brief-fallback").hidden = true;
 document.getElementById("brief").hidden = false;

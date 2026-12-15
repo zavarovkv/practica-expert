@@ -5,3 +5,5 @@
 __pycache__/
 /assets/private-fonts/
 *.otf
+/assets/jsconfig.json
+/node_modules/

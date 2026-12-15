@@ -1,88 +1,71 @@
-"""Upload the tested Hugo artifact to one bucket, using GitHub OIDC and Yandex IAM."""
+"""Validate the Hugo output offline, then upload verified assets before HTML."""
+import argparse
 import base64
 import hashlib
-import json
+from html.parser import HTMLParser
 import mimetypes
-import os
 from pathlib import Path
 import re
-import sys
-import time
-from urllib import error, parse, request
-from xml.etree import ElementTree
+from urllib.parse import quote
 
-BUCKET = "practica.expert"
-AUDIENCE = "https://practica.expert/github-actions"
-STORAGE = "https://storage.yandexcloud.net/" + BUCKET + "/"
+from site_cloud import STORAGE, preflight, send
 
-
-class NoRedirect(request.HTTPRedirectHandler):
-    def redirect_request(self, *args):
-        return None
+FINGERPRINT = re.compile(r"\.([a-f0-9]{64})\.[^.]+$")
+REQUIRED = {"index.html", "404.html", "mark.svg"}
+IMMUTABLE = "public, max-age=31536000, immutable"
 
 
-def storage_error(response):
-    # Include the S3 error code and request ID, never credentials or raw response bodies.
-    try:
-        root = ElementTree.fromstring(response.read(8192))
-    except ElementTree.ParseError:
-        return ""
-    fields = [root.findtext(key, "") for key in ("Code", "Message", "RequestId")]
-    return " ".join(re.sub(r"[A-Za-z0-9._~-]{50,}", "[redacted]", s)[:175] for s in fields)
+class AssetLinks(HTMLParser):
+    """Match the browser's script and stylesheet checksums against the actual files."""
 
+    def __init__(self, checksums):
+        super().__init__()
+        self.checksums = checksums
+        self.types = set()
 
-def send(url, *, token=None, data=None, method=None, headers=None):
-    req = request.Request(url, data, headers or {}, method=method)
-    if token:
-        req.add_header("Authorization", "Bearer " + token)
-    for n in range(4):
-        try:
-            with request.build_opener(NoRedirect).open(req, timeout=30) as reply:
-                return reply.read()
-        except error.HTTPError as ex:
-            if ex.code not in (429, 500, 502, 503, 504) or n == 3:
-                reason = storage_error(ex) if url.startswith(STORAGE) else ""
-                raise RuntimeError(f"{req.get_method()} {req.host} returned HTTP {ex.code} {reason}") from None
-        except (error.URLError, TimeoutError):
-            if n == 3:
-                raise RuntimeError(f"{req.host} unreachable") from None
-        time.sleep(2**n)
-
-
-def oidc():
-    url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
-    jwt = json.loads(send(url + "&" + parse.urlencode({"audience": AUDIENCE}),
-                          token=os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]))["value"]
-    claims = json.loads(base64.urlsafe_b64decode(jwt.split(".")[1] + "==="))
-    if (claims["repository"] != "zavarovkv/practica-expert" or
-            claims["ref"] != "refs/heads/main" or claims["aud"] != AUDIENCE):
-        raise RuntimeError("Unexpected deployment identity")
-    print("Deployment subject:", claims["sub"])
-    return jwt
-
-
-def exchange(jwt, account):
-    body = parse.urlencode({
-        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
-        "requested_token_type": "urn:ietf:params:oauth:token-type:access_token",
-        "audience": account, "subject_token": jwt,
-        "subject_token_type": "urn:ietf:params:oauth:token-type:id_token"
-    }).encode()
-    return json.loads(send("https://auth.yandex.cloud/oauth/token", data=body))["access_token"]
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        if tag == "link" and values.get("rel") == "stylesheet":
+            url = values["href"]
+        elif tag == "script" and "src" in values:
+            url = values["src"]
+        else:
+            return
+        if not url.startswith("/") or url[1:] not in self.checksums:
+            raise ValueError(f"Missing fingerprinted asset {url}")
+        if values.get("integrity") != self.checksums[url[1:]]:
+            raise ValueError(f"Incorrect integrity attribute for {url}")
+        self.types.add(tag)
 
 
 def files(root):
     paths = {}
+    checksums = {}
     for path in root.rglob("*"):
-        if path.is_symlink():
-            raise ValueError("Unexpected link in the release")
+        if path.is_symlink() or path.name.startswith("."):
+            raise ValueError(f"Unexpected release path {path.name}")
+        if not path.is_file():
+            continue
         key = path.relative_to(root).as_posix()
-        if path.is_file() and key not in {"CNAME", ".nojekyll"}:
-            if any(part.startswith(".") for part in Path(key).parts):
-                raise ValueError("Unexpected hidden file in the release")
-            paths[key] = path
-    if not {"index.html", "404.html", "mark.svg"} <= paths.keys():
-        raise ValueError("Incomplete site")
+        if path.stat().st_size == 0:
+            raise ValueError(f"Empty file {key}")
+        match = FINGERPRINT.search(path.name)
+        if match:
+            digest = hashlib.sha256(path.read_bytes())
+            if digest.hexdigest() != match[1]:
+                raise ValueError(f"Incorrect fingerprint for {key}")
+            checksums[key] = "sha256-" + base64.b64encode(digest.digest()).decode()
+        paths[key] = path
+
+    if not REQUIRED <= paths.keys():
+        raise ValueError(f"Incomplete release, missing {sorted(REQUIRED - paths.keys())}")
+    for key, path in paths.items():
+        if path.suffix == ".html":
+            links = AssetLinks(checksums)
+            links.feed(path.read_text(encoding="utf-8"))
+            links.close()
+            if key == "index.html" and links.types != {"link", "script"}:
+                raise ValueError("Missing home styles or scripts")
     return sorted(paths.items(), key=lambda item: (item[0] == "index.html", item[0].endswith(".html"), item[0]))
 
 
@@ -90,8 +73,8 @@ def upload(entries, token):
     for key, path in entries:
         payload = path.read_bytes()
         content_type = mimetypes.guess_type(key)[0] or "application/octet-stream"
-        cache = "public, max-age=31536000, immutable" if re.search(r"\.[a-f0-9]{64}\.", key) else "no-cache"
-        obj = STORAGE + parse.quote(key)
+        cache = IMMUTABLE if FINGERPRINT.search(path.name) else "no-cache"
+        obj = STORAGE + quote(key)
         send(obj, token=token, data=payload, method="PUT", headers={
             "Content-Type": content_type, "Cache-Control": cache,
             "Content-MD5": base64.b64encode(hashlib.md5(payload).digest()).decode()
@@ -102,12 +85,11 @@ def upload(entries, token):
 
 
 if __name__ == "__main__":
-    release = files(Path(sys.argv[1]))
-    identity = oidc()
-    sa = os.environ.get("SERVICE_ACCOUNT")
-    if sa:
-        upload(release, exchange(identity, sa))
-    elif os.environ.get("ACTIVE") == "true":
-        sys.exit("Missing PRACTICA_DEPLOY_SA")
-    else:
-        print("::notice::Preflight only. No bucket writes until PRACTICA_DEPLOY_SA is configured.")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("--publish", action="store_true", help="Write to the production bucket from main")
+    args = parser.parse_args()
+    release = files(args.directory)
+    print(f"Validated {len(release)} files")
+    if args.publish:
+        upload(release, preflight())
