@@ -1,9 +1,6 @@
 :root { --head-height: 5rem; }
 
-/* Keep content clear of the sticky header without scrolling its own controls. */
-main, main :is([id], a, button, summary) {
-  scroll-margin-block-start: calc(var(--head-height) + .75rem);
-}
+main > section[id] { scroll-margin-block-start: 1rem; }
 
 .skip {
   position: fixed;
@@ -15,8 +12,7 @@ main, main :is([id], a, button, summary) {
 .skip:not(:focus) { transform: translateY(-150%); }
 
 .site-head {
-  position: sticky;
-  inset-block-start: 0;
+  position: relative;
   z-index: 10;
   border-bottom: 1px solid var(--beauty-border);
   background: var(--beauty-background);
@@ -29,13 +25,6 @@ main, main :is([id], a, button, summary) {
 
 .site-head a, .site-head summary { text-decoration: none; }
 .site-head .brand { margin-inline-end: auto; }
-.site-head .head-action {
-  margin: 0 0 0 auto;
-  border-radius: .625rem;
-  min-block-size: 2.75rem;
-  padding: .55rem 1.2rem;
-  font-size: 1rem;
-}
 
 @media (max-width: 1279px) {
   :root { --head-height: 3.5rem; }
@@ -50,14 +39,18 @@ main, main :is([id], a, button, summary) {
   margin: 0;
   font-weight: 400;
 }
-
-@media (width > 62rem) {
-  #sections > .mobile-action { display: none; }
+#sections > a[href="#contact"] {
+  color: var(--beauty-hover);
+  font-weight: 600;
+}
+#sections > a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: .22em;
+  text-decoration-thickness: 1px;
 }
 
 @media (max-width: 62rem) {
   .site-head .bar { gap: .5rem; }
-  .site-head .head-action { display: none; }
   .mobile-menu {
     order: 1;
     display: block;
@@ -124,7 +117,6 @@ main, main :is([id], a, button, summary) {
   }
 
   /* If the script fails, expanding the native disclosure must not cover link targets. */
-  .site-head:has(.mobile-menu[open] + :not(.menu-overlay)) { position: static; }
   .mobile-menu[open] + #sections:not(.menu-overlay) {
     position: static;
     order: 2;
@@ -147,7 +139,6 @@ main, main :is([id], a, button, summary) {
 
 /* Without scripts, leave the same links in the page flow. */
 @media (max-width: 62rem) and (scripting: none) {
-  .site-head { position: static; }
   .mobile-menu { display: none; }
   #sections {
     order: 2;

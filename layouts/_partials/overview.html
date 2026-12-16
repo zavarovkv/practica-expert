@@ -1,16 +1,6 @@
-<section class="wrap band overview" id="{{ .id }}" aria-labelledby="{{ .id }}-title">
+<section class="wrap band overview pair" id="{{ .id }}" aria-labelledby="{{ .id }}-title">
   <h2 id="{{ .id }}-title">{{ .section.title }}</h2>
-  {{ with .section }}
-    <div class="pair">
-      <div class="description">
-        {{ range .text }}<p>{{ . }}</p>{{ end }}
-      </div>
-      <div class="checklist">
-        <h3>{{ .listtitle }}</h3>
-        <ul role="list">
-          {{ range .items }}<li>{{ . }}</li>{{ end }}
-        </ul>
-      </div>
-    </div>
-  {{ end }}
+  <div class="description">
+    {{ range .section.text }}<p>{{ . }}</p>{{ end }}
+  </div>
 </section>

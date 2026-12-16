@@ -25,13 +25,6 @@ function formatDraft() {
     options.join("\n"), contact.join(", ")].filter(Boolean).join("\n\n");
 }
 
-for (const link of document.querySelectorAll("[data-topic]")) {
-  link.addEventListener("click", () => {
-    topic.value = link.dataset.topic;
-    editDraft();
-  });
-}
-
 task.addEventListener("input", () => task.setCustomValidity(""));
 
 form.addEventListener("submit", event => {

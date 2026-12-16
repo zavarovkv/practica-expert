@@ -3,55 +3,33 @@
 {{ define "main" }}
   {{ with .Params.hero }}
     <section class="hero" aria-labelledby="headline">
-      <div class="wrap">
-        <div class="intro">
-          <div class="slogan">{{ .first }}<br>{{ .second }} <span>{{ .accent }}</span></div>
-          <h1 class="lead" id="headline">{{ .lead }} <span class="duration">{{ .duration }}</span></h1>
-          <p>{{ .text }}</p>
-          <a class="beauty-button" href="#contact"><span>{{ $.Params.contact.action }}</span></a>
-        </div>
-        {{ with resources.Get "workshop.webp" | fingerprint }}
-          {{ $small := resources.Get "workshop-small.webp" | fingerprint }}
-          <img class="workshop" alt="{{ $.Params.hero.imageAlt }}" width="{{ .Width }}" height="{{ .Height }}" fetchpriority="high"
-               src="{{ .RelPermalink }}" srcset="{{ $small.RelPermalink }} {{ $small.Width }}w, {{ .RelPermalink }} {{ .Width }}w"
-               sizes="(max-width: 767px) 280px, (max-width: 1159px) calc(49vw - 16px), 552px">
-        {{ end }}
+      <div class="wrap intro">
+        <p class="slogan">{{ .slogan }} <span>{{ .accent }}</span></p>
+        <h1 id="headline">{{ .headline }}</h1>
+        <p>{{ .text }}</p>
+        <a class="beauty-button" href="#contact"><span>{{ $.Params.contact.action }}</span></a>
       </div>
     </section>
   {{ end }}
 
   {{ with .Params.topics }}
     <section class="wrap band" id="topics" aria-labelledby="topics-title">
-      <h2 id="topics-title">{{ .title }}</h2>
+      <h2 id="topics-title">{{ .title }}<br>{{ .goal }}</h2>
       <ul class="grid topics" role="list">
-        {{ partial "cards.html" (dict "items" .items "selectable" true) }}
+        {{ partial "cards.html" (dict "items" .items "topics" true) }}
       </ul>
     </section>
   {{ end }}
 
-  {{ partial "overview.html" (dict "id" "about" "section" .Params.about) }}
-  {{ partial "overview.html" (dict "id" "program" "section" .Params.program) }}
-
-  {{ with .Params.experts }}
-    <section class="wrap band" id="experts" aria-labelledby="experts-title">
-      <div class="panel pair">
-        <div>
-          <h2 id="experts-title">{{ .title }}</h2>
-          {{ range .text }}<p>{{ . }}</p>{{ end }}
-        </div>
-        <div class="quote">
-          <p class="highlight"><span>«</span>{{ .highlight }}<span>»</span></p>
-          <p>{{ .note }}</p>
-        </div>
-      </div>
-    </section>
+  {{ range slice "about" "program" "experts" }}
+    {{ partial "overview.html" (dict "id" . "section" (index $.Params .)) }}
   {{ end }}
 
   {{ with .Params.steps }}
     <section class="wrap band" id="steps" aria-labelledby="steps-title">
       <h2 id="steps-title">{{ .title }}</h2>
       <ol class="grid steps" role="list">
-        {{ partial "cards.html" (dict "items" .items "selectable" false) }}
+        {{ partial "cards.html" (dict "items" .items "topics" false) }}
       </ol>
     </section>
   {{ end }}
@@ -59,14 +37,14 @@
   {{ with .Params.formats }}
     <section class="wrap band" id="formats" aria-labelledby="formats-title">
       <h2 id="formats-title">{{ .title }}</h2>
-      <div class="formats">
-        {{ range $i, $item := .items }}
-          <details name="formats"{{ if eq $i 0 }} open{{ end }}>
-            <summary><span>{{ .title }}{{ with .duration }} <span class="duration">{{ . }}</span>{{ end }}</span></summary>
-            <p>{{ .text }}</p>
-          </details>
+      <ul class="formats" role="list">
+        {{ range .items }}
+          <li class="pair">
+            <h3>{{ .title }}</h3>
+            <p>{{ .text }}{{ with .duration }} <span class="duration">{{ . }}</span>{{ end }}</p>
+          </li>
         {{ end }}
-      </div>
+      </ul>
     </section>
   {{ end }}
 
@@ -81,7 +59,7 @@
 {{ define "footer" }}
   <footer>
     <div class="wrap bar">
-      {{ with .Params.hero }}<span>{{ .first }} {{ .second }} {{ .accent }}</span>{{ end }}
+      {{ with .Params.hero }}<span>{{ .slogan }} {{ .accent }}</span>{{ end }}
       <a href="#top">Наверх</a>
     </div>
   </footer>

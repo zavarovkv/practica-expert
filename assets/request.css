@@ -5,7 +5,7 @@
   padding-block: var(--contact-space);
   background: var(--beauty-surface);
 }
-#contact h2 { margin-block-end: var(--text-gap); }
+#contact h2 { max-inline-size: 56rem; margin-block-end: var(--text-gap); }
 #brief { max-inline-size: 44rem; margin-inline: auto; }
 #brief-hint, #brief-fallback {
   max-inline-size: 34rem;
@@ -35,12 +35,18 @@
 .paper label { margin-block-end: .5rem; }
 .paper :is(input, select, textarea) {
   margin: 0;
+  scroll-margin-block: 1.5rem;
   min-inline-size: 0;
   min-block-size: 3rem;
   padding: .6875rem .875rem;
   border-radius: .75rem;
 }
-.paper textarea { min-block-size: 6rem; }
+.paper textarea {
+  field-sizing: content;
+  min-block-size: 6rem;
+  max-block-size: 24rem;
+}
+#task { max-block-size: clamp(8rem, 35svh, 16rem); }
 .topic-field { position: relative; }
 .topic-field select {
   appearance: none;
@@ -59,7 +65,7 @@
   transform: rotate(45deg);
   pointer-events: none;
 }
-#draft { field-sizing: content; min-block-size: 10rem; max-block-size: 24rem; }
+#draft { min-block-size: 10rem; }
 .paper :is(input, select, textarea):hover { border-color: var(--beauty-heading); }
 .paper :is(input, select, textarea):focus {
   outline: 2px solid var(--beauty-hover);
@@ -67,7 +73,25 @@
 }
 .paper :user-invalid { border-color: var(--beauty-hover); }
 .extras { margin: 0; padding: 0; border-block-width: var(--rule-width); }
-.extras summary { padding-block: 1rem; }
+.extras summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  list-style: none;
+  margin: 0;
+  padding-block: 1rem;
+}
+.extras summary::-webkit-details-marker { display: none; }
+.extras summary::after {
+  content: "";
+  flex: 0 0 1.125rem;
+  block-size: 1.125rem;
+  background: linear-gradient(currentColor 0 0) center / 100% 2px no-repeat,
+              linear-gradient(currentColor 0 0) center / 2px 100% no-repeat;
+}
+.extras[open] summary::after { background-size: 100% 2px, 0 0; }
+.extras summary:hover, .extras[open] summary { color: var(--beauty-hover); }
 .extras .pair { gap: var(--field-gap); padding-block-end: var(--field-gap); }
 .paper button { min-block-size: 3.5rem; padding-block: .75rem; }
 #request button { justify-self: start; }

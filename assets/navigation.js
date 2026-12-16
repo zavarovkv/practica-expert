@@ -9,7 +9,11 @@ function syncMenu() {
   const open = mobile.matches && mobileMenu.open;
   sections.inert = mobile.matches && !open;
   for (const element of background) element.inert = open;
-  if (open) sections.scrollTop = 0;
+  if (open) {
+    // The header can be partly offscreen when the menu button is tapped.
+    header.scrollIntoView({ block: "start", behavior: "instant" });
+    sections.scrollTop = 0;
+  }
 }
 
 function closeMenu() {

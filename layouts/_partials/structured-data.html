@@ -12,14 +12,11 @@
   "provider" $org
   "url" .Permalink
 -}}
-{{- $image := resources.Get "workshop.webp" | fingerprint -}}
 {{- $graph := slice
   (merge $org (dict "@type" "Organization" "name" site.Title "url" .Permalink))
   (merge $website (dict "@type" "WebSite" "name" site.Title "url" .Permalink
     "inLanguage" site.Language.LanguageCode "publisher" $org))
   (dict "@type" "WebPage" "name" .Title "description" .Description "url" .Permalink
-    "inLanguage" site.Language.LanguageCode "isPartOf" $website "mainEntity" $service "keywords" $topics
-    "primaryImageOfPage" (dict "@type" "ImageObject" "contentUrl" $image.Permalink
-      "width" $image.Width "height" $image.Height))
+    "inLanguage" site.Language.LanguageCode "isPartOf" $website "mainEntity" $service "keywords" $topics)
 -}}
 <script type="application/ld+json">{{ dict "@context" "https://schema.org" "@graph" $graph | jsonify | safeJS }}</script>
